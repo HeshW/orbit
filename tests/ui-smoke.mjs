@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const ROOT = resolve(fileURLToPath(new URL('../ui/', import.meta.url)));
-const VIEWS = ['processes', 'performance', 'history', 'startup', 'users', 'services', 'network', 'security', 'optimize', 'rig', 'settings'];
+const VIEWS = ['processes', 'performance', 'history', 'startup', 'users', 'services', 'network', 'security', 'optimize', 'rig', 'apps', 'settings'];
 const OPTIMIZE_TABS = ['health', 'cleanup', 'boost', 'rules', 'drivers', 'debloat'];
 const THEMES = ['night', 'void', 'signal', 'daylight'];
 const TYPES = {
@@ -71,6 +71,40 @@ async function check(label, fn) {
     // The first line, plus a little of Playwright's call log so a timeout says what it waited for.
     fail(String(err?.message || err).split('\n').filter((l) => l.trim()).slice(0, 4).join(' | '));
   }
+}
+
+// Uninstall apps: sort, search, a confirmed uninstall that removes the row, a cancelled
+// confirm, an uninstaller that leaves the app in place, and a locked entry.
+async function uninstallApps(page) {
+  await showView(page, 'apps');
+  const rows = '#view-apps tbody tr';
+  const names = () => page.$$eval(`${rows} .c-name`, (cells) => cells.map((c) => c.textContent.trim()));
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 6, rows, { timeout: WAIT });
+  await page.click('#view-apps [data-sort="size"]');
+  if ((await names())[0] !== 'Delta Game') throw new Error('Size does not sort largest first');
+  await page.click('#view-apps [data-sort="date"]');
+  if ((await names())[0] !== 'Beacon Chat') throw new Error('Installed does not sort newest first');
+  await page.click('#view-apps [data-sort="name"]');
+  if ((await names())[0] !== 'Atlas Editor') throw new Error('Name does not sort A to Z');
+
+  await page.fill('#search', 'fabrikam');
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 1, rows, { timeout: WAIT });
+  await page.fill('#search', '');
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 6, rows, { timeout: WAIT });
+
+  if (!(await page.isDisabled('#view-apps [aria-label="Uninstall Locked Driver Pack"]'))) throw new Error('a locked app can be uninstalled');
+  await page.click('#view-apps [aria-label="Uninstall Atlas Editor"]');
+  await page.click('#dialog [data-act="cancel"]');
+  if ((await names()).length !== 6) throw new Error('cancelling the confirm removed a row');
+  await page.click('#view-apps [aria-label="Uninstall Atlas Editor"]');
+  await page.click('#dialog [data-act="ok"]');
+  await page.waitForFunction((sel) => document.querySelectorAll(sel).length === 5, rows, { timeout: WAIT }).catch(() => {
+    throw new Error('the list does not refresh after an uninstall');
+  });
+  await page.click('#view-apps [aria-label="Uninstall Kept Example"]');
+  await page.click('#dialog [data-act="ok"]');
+  await page.waitForSelector('.toast:has-text("Kept Example is still listed.")', { timeout: WAIT });
+  if ((await names()).length !== 5) throw new Error('a cancelled uninstaller removed the row');
 }
 
 async function showView(page, view) {
@@ -1707,6 +1741,7 @@ try {
   await check('startup sync', () => startupSync(page));
   await check('debloat', () => debloat(page));
   await check('my rig', () => myRig(page));
+  await check('uninstall apps', () => uninstallApps(page));
   await check('motion', () => motion(page));
   await check('logo', () => logo(page));
   await check('file search', () => fileSearch(page));

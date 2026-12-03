@@ -458,6 +458,13 @@ pre {
   color: inherit;
 }
 
+/* Short windows (the minimum is 620px): keep all items and the System card in view. */
+@media (max-height: 700px) {
+  .nav-item {
+    height: 32px;
+  }
+}
+
 .nav-label {
   flex: 1 1 auto;
   min-width: 0;

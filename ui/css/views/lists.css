@@ -568,6 +568,28 @@
   .lv-table--startup .c-loc { width: 180px; }
 }
 
+/* ============================================================ Uninstall apps */
+
+.lv-table--apps .c-name { width: auto; }
+.lv-table--apps .c-pub { width: 22%; }
+.lv-table--apps .c-size { width: 100px; }
+.lv-table--apps .c-date { width: 124px; }
+.lv-table--apps .c-ver { width: 140px; }
+.lv-table--apps .c-act { width: 128px; }
+
+.lv-table--apps td.c-act {
+  overflow: visible;
+}
+
+.lv-table--apps .c-act .btn {
+  height: calc(var(--row-h, 32px) - 6px);
+  min-height: 0;
+}
+
+@media (max-width: 1180px) {
+  .lv-table--apps .c-ver { display: none; }
+}
+
 /* ============================================================ 05 / Settings */
 
 .lv--settings {

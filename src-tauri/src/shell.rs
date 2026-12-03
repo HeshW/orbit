@@ -916,7 +916,7 @@ fn wait_for_exit(pid: u32, timeout_ms: u32) {
     }
 }
 
-fn is_elevated() -> bool {
+pub(crate) fn is_elevated() -> bool {
     // SAFETY: IsUserAnAdmin takes no arguments and only reads the process token.
     unsafe { windows::Win32::UI::Shell::IsUserAnAdmin() }.as_bool()
 }

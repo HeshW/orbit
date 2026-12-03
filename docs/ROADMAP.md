@@ -1050,3 +1050,13 @@ the PC changes. Cached for a few minutes since the record moves hourly.
 
 **Admin:** no. Delete history can't clear Windows' record, and the tab says where the numbers
 come from.
+
+---
+
+## 19. Next release (1.7): uninstall apps
+
+**What it does.** An Uninstall apps tab lists the installed programs with publisher, size,
+install date and version, searchable and sortable, and opens each one's own uninstaller. See
+`docs/features/uninstall-apps.md`. Store apps are not listed.
+
+**Admin:** no. An uninstaller that needs it asks Windows itself.

@@ -1310,3 +1310,17 @@ UsageApp { key: string /*same key as HistoryRow*/, name: string, exe: string | n
   history don't touch Windows' record.
 - UI: with `source: "windows"` the note says the numbers come from Windows' own record. Mock
   flag `?nowinrecord` gives the `"orbit"` answer for 7 and 30 days.
+
+**v1.7: Uninstall apps tab (section 19)**
+- `list_installed_apps() -> InstalledApp[]` (read only; HKLM 64-bit, HKLM 32-bit and HKCU
+  `...\CurrentVersion\Uninstall`).
+```
+InstalledApp { id: string /*"HKLM64\<key>" | "HKLM32\<key>" | "HKCU\<key>"*/, name: string,
+  publisher: string, version: string, installDate: string | null /*YYYY-MM-DD*/,
+  size: number | null /*bytes, the installer's estimate*/, iconPath: string | null,
+  perUser: boolean, canUninstall: boolean }
+```
+- `uninstall_app({ id }) -> { removed: boolean }`: reads the entry again, opens its uninstaller
+  and returns when it has closed. The UI never sends a command line.
+- UI: view `apps` (`views/apps.js`, `.lv-table--apps`), 11th in the sidebar, no number key.
+  Mock: `ui/js/mock/apps.js`.

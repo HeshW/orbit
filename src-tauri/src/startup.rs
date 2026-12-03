@@ -14,7 +14,7 @@ use windows::Win32::Foundation::{
 use windows::Win32::System::Com::CoTaskMemFree;
 use windows::Win32::System::Environment::ExpandEnvironmentStringsW;
 use windows::Win32::System::Registry::{
-    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegEnumValueW, RegOpenKeyExW, RegQueryValueExW,
+    RegCloseKey, RegCreateKeyExW, RegDeleteValueW, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW, RegQueryValueExW,
     RegSetValueExW, HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_QUERY_VALUE, KEY_READ,
     KEY_NOTIFY, KEY_SET_VALUE, KEY_WOW64_64KEY, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_OPTION_NON_VOLATILE,
     REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE,
@@ -125,7 +125,7 @@ impl Source {
 // Registry helpers (RAII key guard)
 // ---------------------------------------------------------------------------
 
-struct RegKey(HKEY);
+pub(crate) struct RegKey(HKEY);
 
 impl Drop for RegKey {
     fn drop(&mut self) {
@@ -136,7 +136,7 @@ impl Drop for RegKey {
 }
 
 impl RegKey {
-    fn open(root: HKEY, subkey: &str, sam: REG_SAM_FLAGS) -> Result<RegKey, WIN32_ERROR> {
+    pub(crate) fn open(root: HKEY, subkey: &str, sam: REG_SAM_FLAGS) -> Result<RegKey, WIN32_ERROR> {
         let sub = wide(subkey);
         let mut handle = HKEY::default();
         let rc = unsafe { RegOpenKeyExW(root, PCWSTR(sub.as_ptr()), 0, sam, &mut handle) };
@@ -148,7 +148,7 @@ impl RegKey {
     }
 
     /// Opens the key, creating it (and any missing parents) if needed.
-    fn create(root: HKEY, subkey: &str, sam: REG_SAM_FLAGS) -> Result<RegKey, WIN32_ERROR> {
+    pub(crate) fn create(root: HKEY, subkey: &str, sam: REG_SAM_FLAGS) -> Result<RegKey, WIN32_ERROR> {
         let sub = wide(subkey);
         let mut handle = HKEY::default();
         let rc = unsafe {
@@ -209,8 +209,26 @@ impl RegKey {
         names
     }
 
+    /// Names of the direct subkeys.
+    pub(crate) fn subkey_names(&self) -> Vec<String> {
+        // 255 characters is the documented maximum key-name length.
+        let mut buf = [0u16; 256];
+        let mut names = Vec::new();
+        for index in 0..65_536u32 {
+            let mut len = buf.len() as u32;
+            let rc = unsafe {
+                RegEnumKeyExW(self.0, index, PWSTR(buf.as_mut_ptr()), &mut len, None, PWSTR::null(), None, None)
+            };
+            if rc != ERROR_SUCCESS {
+                break;
+            }
+            names.push(String::from_utf16_lossy(&buf[..(len as usize).min(buf.len())]));
+        }
+        names
+    }
+
     /// Reads a value's type and raw bytes.
-    fn query(&self, name: &str) -> Result<(REG_VALUE_TYPE, Vec<u8>), WIN32_ERROR> {
+    pub(crate) fn query(&self, name: &str) -> Result<(REG_VALUE_TYPE, Vec<u8>), WIN32_ERROR> {
         let wname = wide(name);
         for _ in 0..4 {
             let mut size = 0u32;
@@ -282,7 +300,7 @@ impl RegKey {
     }
 
     /// Writes a REG_SZ value (UTF-16LE with the terminating NUL).
-    fn set_string(&self, name: &str, value: &str) -> Result<(), WIN32_ERROR> {
+    pub(crate) fn set_string(&self, name: &str, value: &str) -> Result<(), WIN32_ERROR> {
         let wname = wide(name);
         let data: Vec<u8> = wide(value).iter().flat_map(|u| u.to_le_bytes()).collect();
         let rc = unsafe { RegSetValueExW(self.0, PCWSTR(wname.as_ptr()), 0, REG_SZ, Some(&data)) };
@@ -305,12 +323,12 @@ impl RegKey {
     }
 }
 
-fn wide(s: &str) -> Vec<u16> {
+pub(crate) fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
 /// Decodes a REG_SZ / REG_EXPAND_SZ payload (UTF-16LE, usually NUL-terminated).
-fn reg_string(data: &[u8]) -> String {
+pub(crate) fn reg_string(data: &[u8]) -> String {
     let units: Vec<u16> = data
         .chunks_exact(2)
         .map(|c| u16::from_le_bytes([c[0], c[1]]))
@@ -396,7 +414,7 @@ fn exe_from_command(command: &str) -> Option<String> {
 
 /// Returns an absolute path, resolving bare names (e.g. `rundll32.exe`) against
 /// System32 and the Windows directory. Relative paths that cannot be resolved give None.
-fn resolve_exe_path(candidate: &str) -> Option<String> {
+pub(crate) fn resolve_exe_path(candidate: &str) -> Option<String> {
     let p = candidate.trim().trim_matches('"').trim();
     if p.is_empty() {
         return None;

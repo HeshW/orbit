@@ -9,9 +9,9 @@ import { initLogo, logoTick } from './logo.js';
 export const views = {};
 
 // Sidebar order (docs/V04-CONTRACT.md, plus Optimize in 0.5 and My Rig in 0.6).
-const VIEW_NAMES = ['processes', 'performance', 'history', 'startup', 'users', 'services', 'network', 'security', 'optimize', 'rig', 'settings'];
+const VIEW_NAMES = ['processes', 'performance', 'history', 'startup', 'users', 'services', 'network', 'security', 'optimize', 'rig', 'apps', 'settings'];
 // Number keys follow the sidebar: 1-9 are the first nine views, 0 is the tenth (My Rig).
-// Settings (11th) has no number key: Ctrl+, opens it.
+// Uninstall apps (11th) has no number key; Settings (12th) opens with Ctrl+,.
 const KEY_VIEWS = VIEW_NAMES.filter((v) => v !== 'settings');
 const VIEW_KEY = 'orbit.view';
 const SEARCH_DEBOUNCE_MS = 80;

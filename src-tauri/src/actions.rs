@@ -1898,7 +1898,7 @@ fn looks_like_url(s: &str) -> bool {
 /// Splits a Run box command into (file, parameters): a quoted path and its
 /// arguments, a URL, an unquoted path that may contain spaces (the longest
 /// prefix that `exists`), or the first word ("notepad", "cmd /k echo hi").
-fn parse_run_command(input: &str, exists: impl Fn(&str) -> bool) -> Option<(String, String)> {
+pub(crate) fn parse_run_command(input: &str, exists: impl Fn(&str) -> bool) -> Option<(String, String)> {
     let s = input.trim();
     if s.is_empty() {
         return None;
@@ -1936,7 +1936,7 @@ fn parse_run_command(input: &str, exists: impl Fn(&str) -> bool) -> Option<(Stri
     }
 }
 
-fn run_error(err: &windows::core::Error, file: &str) -> String {
+pub(crate) fn run_error(err: &windows::core::Error, file: &str) -> String {
     let code = err.code();
     let is = |e: WIN32_ERROR| code == win32_hresult(e.0);
     if is(ERROR_CANCELLED) {

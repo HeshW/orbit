@@ -29,8 +29,9 @@ import rules from './rules.js';
 import services from './services.js';
 import search from './search.js';
 import netusage from './netusage.js';
+import apps from './apps.js';
 
-const modules = { data, security, autoruns, network, users, history, tools, shell, health, cleanup, devleft, boost, drivers, gpu, rig, defender, debloat, rules, services, search, netusage };
+const modules = { data, security, autoruns, network, users, history, tools, shell, health, cleanup, devleft, boost, drivers, gpu, rig, defender, debloat, rules, services, search, netusage, apps };
 
 export const handlers = {};
 for (const [name, mod] of Object.entries(modules)) {

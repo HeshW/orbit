@@ -1,6 +1,7 @@
 //! Orbit backend: Tauri builder, shared state and command registration.
 
 pub mod actions;
+pub mod apps;
 pub mod autoruns;
 pub mod boost;
 pub mod cleanup;
@@ -83,6 +84,9 @@ pub fn run() {
             startup::get_startup_measure,
             startup::schedule_startup_measure,
             startup::cancel_startup_measure,
+            // uninstall apps (v1.7)
+            apps::list_installed_apps,
+            apps::uninstall_app,
             // services
             services::list_services,
             services::process_services,
