@@ -1,7 +1,7 @@
 # Feature: tools (v0.4)
 
 File locks ("What's locking this?"), End not responding, and settings Backup. Commands and
-shapes as in `docs/V04-CONTRACT.md`; nothing renamed.
+shapes as in `docs/archive/V04-CONTRACT.md`; nothing renamed.
 
 Files: `src-tauri/src/tools.rs`, `ui/js/tools.js`, `ui/js/views/processes.js`,
 `ui/js/panels/backup.js`, `ui/css/views/tools.css`, `ui/js/mock/tools.js`.

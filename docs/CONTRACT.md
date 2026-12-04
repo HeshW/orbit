@@ -473,7 +473,7 @@ What the code has beyond the sections above. These are part of the contract now.
 **v0.4: History, Users, Network, Security, autoruns, tools, tray and mini mode**
 - Nine views (Processes, Performance, History, Startup, Users, Services, Network,
   Security, Settings; keys 1-9), new snapshot fields, commands, settings keys, palette
-  and mock registries: see `docs/V04-CONTRACT.md`, including its "Integration notes".
+  and mock registries (registries below): see `docs/archive/V04-CONTRACT.md`, including its "Integration notes".
 
 **v0.5: Optimize view (health report, startup suggestions, disk cleanup, game boost, driver check)**
 - Sidebar: a tenth view, **Optimize** (`#view-optimize`, icon `i-gauge`, new sprite symbol), between
@@ -1324,3 +1324,29 @@ InstalledApp { id: string /*"HKLM64\<key>" | "HKLM32\<key>" | "HKCU\<key>"*/, na
   and returns when it has closed. The UI never sends a command line.
 - UI: view `apps` (`views/apps.js`, `.lv-table--apps`), 11th in the sidebar, no number key.
   Mock: `ui/js/mock/apps.js`.
+
+## Frontend registries
+
+**Boot modules.** `app.js` imports `ui/js/shell.js` and `ui/js/tools.js` after the views,
+details drawer and palette, and calls `init()` on each without awaiting it. `init` may be
+async; errors are logged and never stop boot.
+
+**Palette registry.** `palette.js` exports `registerCommands(provider)`; `provider()` is
+called on every palette render and returns items in the built-in shape
+`{ label, search?, icon, hint?, danger?, run }`. They are listed in the Actions group
+after the built-in actions and ranked the same way. Returns an unregister function.
+Register from your own module (for example in `init()` or `mount()`), never by editing
+`palette.js`.
+
+**Mock registry.** `api.js` imports `ui/js/mock/index.js`, which merges the default export
+of `mock/{data,security,autoruns,network,users,history,tools,shell}.js`. Each default
+export is `{ command_name(args, ctx) {...} }`; a handler returns the Ok value (or a
+Promise) or throws a short string like the Rust error. `ctx = { snapshot(), isAdmin(),
+delay(ms) }`. A registry handler with the same name as a built-in one in `api.js`
+replaces it. Mock modules must not import `api.js`. `mock/data.js` also exports
+`decorateRow(row)` and `decorateSnapshot(snap)`, which `api.js` calls for every mock row
+and snapshot; they fill the 0.4 fields (two disks, five GPU engines in the real order
+3D, Copy, Video Encode, Video Decode, Security, a battery unless `?nobattery`,
+`sessionId` 1 for the user's processes and 0 for services, `netRxBps`/`netTxBps` null,
+`perApp { available: false, reason: "Needs administrator rights. Use Run as admin." }`).
+Every view must run in a plain browser against the mock (`ui/` served over HTTP).

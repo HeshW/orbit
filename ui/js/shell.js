@@ -1,5 +1,5 @@
 // Orbit / shell: tray, close to tray, start with Windows, the Ctrl+Shift+O hotkey and the
-// mini window toggle (#mini-toggle in the titlebar). Shell feature, docs/V04-CONTRACT.md.
+// mini window toggle (#mini-toggle in the titlebar). Shell feature, docs/archive/V04-CONTRACT.md.
 //
 // The settings live in store.settings; the backend (shell.rs) gets the ones it needs:
 //   orbit://shell-settings { showTray, closeToTray, startMinimized, paused }  (event, at boot

@@ -2,7 +2,7 @@
 
 A Users view (05) like Task Manager's: one row per signed-in Windows session with its CPU,
 memory, I/O and process count, expandable to the session's busiest processes, plus
-Send message, Disconnect and Sign out. Commands and shapes as in `docs/V04-CONTRACT.md`;
+Send message, Disconnect and Sign out. Commands and shapes as in `docs/archive/V04-CONTRACT.md`;
 nothing renamed.
 
 Files: `src-tauri/src/users.rs`, `ui/js/views/users.js`, `ui/css/views/users.css`,

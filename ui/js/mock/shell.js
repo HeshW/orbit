@@ -1,5 +1,5 @@
 // Orbit / mock/shell: tray, autostart, hotkey and mini window state for the browser
-// preview (shell feature, docs/V04-CONTRACT.md). Nothing here touches the real system.
+// preview (shell feature, docs/archive/V04-CONTRACT.md). Nothing here touches the real system.
 // ?hotkeytaken in the URL: another app holds Ctrl+Shift+O. ?notray: no tray icon.
 
 const params = typeof location !== 'undefined' ? new URLSearchParams(location.search) : new URLSearchParams();

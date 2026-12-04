@@ -1,5 +1,5 @@
 // Orbit / mock/autoruns: scheduled tasks, services, logon keys and image hijacks for the
-// browser preview (autoruns feature, docs/V04-CONTRACT.md).
+// browser preview (autoruns feature, docs/archive/V04-CONTRACT.md).
 //
 // Shaped like the real list: tasks only when a trigger runs them at log on or system
 // start, services only when they start on their own and are not signed by Microsoft.

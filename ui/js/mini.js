@@ -1,5 +1,5 @@
 // Orbit / mini: the always-on-top mini window (ui/mini.html, window label "mini").
-// Shell feature, docs/V04-CONTRACT.md. Live CPU, memory, disk, network and GPU with a
+// Shell feature, docs/archive/V04-CONTRACT.md. Live CPU, memory, disk, network and GPU with a
 // 60-sample sparkline each, from orbit://snapshot (full Snapshot or SnapshotDelta: both
 // carry cpu, memory, disk, network and gpu). "Open Orbit" sends orbit://shell-show;
 // the close button (and Esc) call toggle_mini. The theme follows the main window through

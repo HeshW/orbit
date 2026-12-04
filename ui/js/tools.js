@@ -1,5 +1,5 @@
 // Orbit / tools: "What's locking this?" (find which processes have a file or folder
-// open, via find_file_lockers). Tools feature, docs/V04-CONTRACT.md.
+// open, via find_file_lockers). Tools feature, docs/archive/V04-CONTRACT.md.
 //
 // Opened from the Processes toolbar ("Find locks") and the palette ("What's locking a
 // file"). The dialog is an app.formDialog: Find runs the check and keeps the dialog

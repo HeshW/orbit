@@ -1,5 +1,5 @@
 // Orbit / mock registry: merges every feature's mock command handlers for the browser
-// preview (docs/V04-CONTRACT.md "Mock registry"). api.js imports this file only.
+// preview (docs/CONTRACT.md "Mock registry"). api.js imports this file only.
 //
 // Each module in this folder default-exports { command_name(args, ctx) { ... } }.
 // ctx = { snapshot(): the latest mock Snapshot, isAdmin(): boolean, delay(ms): Promise,

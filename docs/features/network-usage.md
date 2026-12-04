@@ -2,7 +2,7 @@
 
 The Network view's Usage tab: how much this PC downloaded and uploaded in the last hour, 24
 hours, 7 days or 30 days, and which apps used it. Command and shapes in `docs/CONTRACT.md`
-(v1.5); ROADMAP section 17.
+(v1.5); `docs/archive/ROADMAP-history.md` section 17.
 
 Files: `src-tauri/src/netusage.rs` (tests in `netusage/tests.rs`), `ui/js/views/netusage.js`,
 `ui/css/views/netusage.css`, `ui/js/mock/netusage.js`; the tabs live in `views/network.js`.

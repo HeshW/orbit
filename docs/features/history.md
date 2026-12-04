@@ -3,7 +3,7 @@
 A History view (03) like Task Manager's App history, recorded by Orbit itself while it
 runs: no admin, no SRUM. Per app: CPU time, active time, average and peak memory, I/O
 read and write, network (with admin), first and last seen. Commands and shapes as in
-`docs/V04-CONTRACT.md`; nothing renamed.
+`docs/archive/V04-CONTRACT.md`; nothing renamed.
 
 Files: `src-tauri/src/history.rs`, `ui/js/views/history.js`, `ui/css/views/history.css`,
 `ui/js/mock/history.js`.

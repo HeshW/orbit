@@ -1,7 +1,7 @@
 // Orbit / api: the Tauri bridge, plus a mock backend so the UI runs in a normal browser.
 // In Tauri (withGlobalTauri) every call goes to the Rust commands; outside Tauri the mock
 // below answers every command in docs/CONTRACT.md with realistic, drifting data. Commands
-// added in v0.4 are answered by the feature mocks in js/mock/ (docs/V04-CONTRACT.md).
+// added in v0.4 are answered by the feature mocks in js/mock/ (docs/archive/V04-CONTRACT.md).
 
 import * as mockRegistry from './mock/index.js';
 

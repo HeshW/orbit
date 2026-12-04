@@ -1,5 +1,5 @@
 // Orbit / mock/network: the connection table and per-app status for the browser preview
-// (network feature, docs/V04-CONTRACT.md). Connections belong to processes in the mock
+// (network feature, docs/archive/V04-CONTRACT.md). Connections belong to processes in the mock
 // snapshot, so Details and End task find them. Shaped like network.rs: listeners have no
 // remote end, UDP rows have no state, rows sorted by local port.
 // URL flags: ?netfail (list_connections throws), ?nonet (no connections at all).
