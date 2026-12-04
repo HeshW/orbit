@@ -67,7 +67,10 @@ Close the test copy by its PID, never by name.
   OS layers, and scratch processes (a copied exe outside `C:\Windows`), never the owner's apps.
 - Write Image File Execution Options keys, install a driver, or set Realtime priority.
 - Change `plugins.updater.pubkey` in `tauri.conf.json`: installed copies would stop updating.
-- Tag a release or update `main` without the owner's "Yes, release X".
+- Tag a release or update `main` without the owner's "Yes, release X". The one exception is a
+  docs-only PR (files under `docs/`, `README.md`, `CLAUDE.md`, or code comments, with no
+  behaviour, site or version change): the coordinator may merge it once CI passes, with a
+  `WIP:` subject so it stays out of the release notes. The owner, 4 Dec: "add the docs-only rule".
 - Edit files with `sed` or regex replace: use the edit tool (they mangle Windows paths and backslashes).
 - Print a key or secret, or ask the owner for one in chat: he sets them in `.env` himself.
 - Count on a cloud session to delete a GitHub branch: it can't. Tell the owner about leftover branches and he deletes them.
