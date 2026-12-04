@@ -1,5 +1,5 @@
 // Orbit / mock/tools: Find file locker for the browser preview (tools feature,
-// docs/V04-CONTRACT.md). Lockers are processes from the mock snapshot.
+// docs/archive/V04-CONTRACT.md). Lockers are processes from the mock snapshot.
 //
 // Sample paths:
 //   E:\Work\Edits\client-reel.prproj   Premiere (not responding) + Explorer

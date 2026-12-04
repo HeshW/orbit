@@ -1,5 +1,5 @@
 // Orbit / mock/history: App history for the browser preview (history feature,
-// docs/V04-CONTRACT.md). 25 apps over the last 30 days, built once from a fixed seed so
+// docs/archive/V04-CONTRACT.md). 25 apps over the last 30 days, built once from a fixed seed so
 // every reload shows the same numbers. Today is partial (scaled by the hour).
 //
 // Network bytes exist only for days 9 to 11 ago (as if Orbit ran as administrator then),

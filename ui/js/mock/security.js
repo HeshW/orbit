@@ -1,5 +1,5 @@
 // Orbit / mock/security: signatures, the security scan, hashes, modules and environment
-// for the browser preview (security feature, docs/V04-CONTRACT.md).
+// for the browser preview (security feature, docs/archive/V04-CONTRACT.md).
 //
 // security_scan mirrors the Rust rules for the mock's own processes (one finding per
 // program file, the oldest process running it): unsigned = medium, a user profile

@@ -55,7 +55,7 @@ const VIEWS = [
   ['settings', 'Settings', 'i-gear', '12','preferences options themes ctrl comma'],
 ];
 
-// Commands other modules add (docs/V04-CONTRACT.md "Palette registry").
+// Commands other modules add (docs/CONTRACT.md "Palette registry").
 const providers = [];
 
 /**

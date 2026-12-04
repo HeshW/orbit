@@ -1,5 +1,5 @@
 // 11 / Settings: themes, update speed, display, behavior, watchlist, permissions, shortcuts,
-// backup, about. The Behavior and Backup panels come from js/panels/ (docs/V04-CONTRACT.md).
+// backup, about. The Behavior and Backup panels come from js/panels/ (docs/archive/V04-CONTRACT.md).
 import { call, appVersion } from '../api.js';
 import { store, on, setSettings, pinStartMatches } from '../store.js';
 import { bytes, escapeHtml } from '../format.js';

@@ -1,4 +1,4 @@
-// Orbit / panels/behavior: the Behavior panel in Settings (shell feature, docs/V04-CONTRACT.md).
+// Orbit / panels/behavior: the Behavior panel in Settings (shell feature, docs/archive/V04-CONTRACT.md).
 // settings.js calls mountPanel(el) once with an empty <section class="panel lv-panel">
 // in the Settings grid; this module owns everything inside it.
 //

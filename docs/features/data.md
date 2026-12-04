@@ -1,6 +1,6 @@
 # Feature: data (v0.4 snapshot fields)
 
-Fills the new `Snapshot` / `ProcessRow` fields from `docs/V04-CONTRACT.md` with real
+Fills the new `Snapshot` / `ProcessRow` fields from `docs/archive/V04-CONTRACT.md` with real
 values in the sampler. No shapes or names changed.
 
 ## What it does

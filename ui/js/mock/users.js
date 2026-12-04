@@ -1,5 +1,5 @@
 // Orbit / mock/users: Windows sessions and session actions for the browser preview
-// (users feature, docs/V04-CONTRACT.md). Session 1 is the owner; session 2 is a second,
+// (users feature, docs/archive/V04-CONTRACT.md). Session 1 is the owner; session 2 is a second,
 // disconnected account, so the "other user needs admin" path can be previewed.
 // URL flags: ?usersfail (list_sessions throws), ?nousers (nobody signed in),
 // ?rdpuser (a third, remote session with a client name).

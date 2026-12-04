@@ -31,7 +31,7 @@ events or file layout, and `docs/ROADMAP.md` for what's shipped and planned.
 
 1. Rust command in its module, registered in `lib.rs`.
 2. A matching mock in `ui/js/mock/` (wired in `mock/index.js`; the registry is described in
-   `docs/V04-CONTRACT.md`), so the smoke test can reach it.
+   `docs/CONTRACT.md`, "Frontend registries"), so the smoke test can reach it.
 3. Smoke test coverage in `tests/ui-smoke.mjs`.
 4. A `docs/CONTRACT.md` entry and `docs/features/<name>.md`.
 5. For a release: one card in `site/index.html`.

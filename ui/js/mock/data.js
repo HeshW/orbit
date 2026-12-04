@@ -1,5 +1,5 @@
 // Orbit / mock/data: the v0.4 snapshot fields in the browser preview (data feature,
-// docs/V04-CONTRACT.md). api.js calls decorateRow for every ProcessRow it builds and
+// docs/archive/V04-CONTRACT.md). api.js calls decorateRow for every ProcessRow it builds and
 // decorateSnapshot for every Snapshot, after the v0.2 fields are filled in.
 //
 // Shapes and rounding follow sampler.rs: disk names are PDH PhysicalDisk instances

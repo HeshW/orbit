@@ -1,7 +1,7 @@
 # Feature: security (v0.4)
 
 A Security view (08) that scans running programs, signature info in the details drawer,
-and the five security commands from `docs/V04-CONTRACT.md`. No shapes or names changed.
+and the five security commands from `docs/archive/V04-CONTRACT.md`. No shapes or names changed.
 
 Files: `src-tauri/src/security.rs`, `ui/js/views/security.js`, `ui/js/details.js`,
 `ui/css/views/security.css`, `ui/js/mock/security.js`.

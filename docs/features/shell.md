@@ -1,7 +1,7 @@
 # Feature: shell (v0.4)
 
 Tray icon, close to tray, start with Windows, the Ctrl+Shift+O hotkey, single instance and
-mini mode. Commands and shapes as in `docs/V04-CONTRACT.md`; nothing renamed.
+mini mode. Commands and shapes as in `docs/archive/V04-CONTRACT.md`; nothing renamed.
 
 Files: `src-tauri/src/shell.rs`, `src-tauri/src/actions.rs` (restart_as_admin only),
 `src-tauri/capabilities/default.json`, `src-tauri/tauri.conf.json` (`app.windows`),

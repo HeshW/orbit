@@ -25,7 +25,7 @@ const DEFAULT_SETTINGS = Object.freeze({
   grouping: 'grouped',
   alwaysOnTop: false,
   autoUpdate: true,
-  // v0.4 (docs/V04-CONTRACT.md)
+  // v0.4 (docs/archive/V04-CONTRACT.md)
   showTray: true,
   closeToTray: false,
   startWithWindows: false,

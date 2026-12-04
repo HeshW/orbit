@@ -3,7 +3,7 @@
 The Startup view (04) becomes "Autoruns lite": the existing Run keys / Startup folder
 table stays as the **Apps** tab, unchanged, and four read-only tabs are added:
 **Scheduled tasks**, **Services**, **Logon** and **Image hijacks**. `list_autoruns` is
-built as in `docs/V04-CONTRACT.md`. No shapes or names changed.
+built as in `docs/archive/V04-CONTRACT.md`. No shapes or names changed.
 
 Files: `src-tauri/src/autoruns.rs`, `ui/js/views/startup.js`, `ui/css/views/autoruns.css`,
 `ui/js/mock/autoruns.js`.
