@@ -89,3 +89,11 @@ opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+
+# Local builds only (`cargo build --profile fast`): much quicker to link and rebuild. The shipped installer and CI
+# keep [profile.release] above.
+[profile.fast]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

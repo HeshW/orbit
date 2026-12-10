@@ -57,10 +57,15 @@ cd src-tauri
 cargo build --release
 ```
 
+While working, `cargo build --profile fast` is much quicker to rebuild (no link-time
+optimisation; the shipped installer still uses the release profile). For changes in `ui/` only,
+use `cargo tauri dev` (Tauri CLI): it reloads the window when a file changes, with no release
+build.
+
 If cargo fails with "file in use" errors (os error 32 / LNK1104), build to a target
 folder outside the project and copy the exe back. Use a folder of your own, for example
 `$env:CARGO_TARGET_DIR = "C:\orbit-target"`, then `cargo build --release`. On the
-maintainer's PC use only the shared folder named in `CLAUDE.md` (Commands), never `%TEMP%`.
+maintainer's PC the build folder is already shared and set (see `CLAUDE.md`, Commands).
 
 `cargo test` runs the unit tests.
 
