@@ -7,11 +7,15 @@ events or file layout, and `docs/ROADMAP.md` for what's shipped and planned.
 
 ## Commands
 
-- Build (PowerShell): `$env:CARGO_TARGET_DIR="E:/Work/.orbit-target"; cargo build --release` in
-  `src-tauri`, then copy the exe to `src-tauri/target/release/orbit.exe`. On the owner's PC use
-  only that shared target folder (not the README's `%TEMP%` one), one build at a time; stop if
-  C: has under 10 GB free or E: under 15 GB.
-- Rust tests: `cargo test` in `src-tauri` (same `CARGO_TARGET_DIR`).
+- Local build while working (PowerShell): `cargo build --profile fast` in `src-tauri` (quick; the
+  exe is `fast\orbit.exe` in the build folder). The shipped build is `cargo build --release`.
+- On the owner's PC `~/.cargo/config.toml` puts every Rust app's build in `E:/Work/.cargo-target`:
+  don't set `CARGO_TARGET_DIR` or build into `%TEMP%`, and don't run `cargo clean` there (it empties
+  every app's build). After a release build copy `E:/Work/.cargo-target/release/orbit.exe` to
+  `src-tauri/target/release/orbit.exe`. One build at a time; stop if C: has under 10 GB free or E:
+  under 15 GB.
+- UI-only changes (`ui/`): `cargo tauri dev` in `src-tauri` reloads the window; no release build.
+- Rust tests: `cargo test` in `src-tauri`.
 - UI smoke test: `$env:ORBIT_BROWSER="msedge"; npm run test:ui`. It serves `ui/` with the mock
   backend, visits every view in all four themes and fails on any console error.
 - CI (`.github/workflows/ci.yml`) runs both on pushes and pull requests to `main`; `release.yml`
