@@ -33,7 +33,7 @@ strong { color: var(--ink); font-weight: 650; }
 .shell { width: min(100% - 2 * var(--gutter), 1200px); margin-inline: auto; }
 .icon { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 .icon--lg { width: 28px; height: 28px; color: var(--blue-soft); }
-.micro { font: 500 11px/1.4 var(--display); color: var(--muted-2); margin: 0; }
+.micro { font: 500 12px/1.4 var(--display); letter-spacing: 0.02em; color: var(--muted-2); margin: 0; }
 .micro--bright { color: var(--ink-2); }
 .accent { color: var(--cyan); }
 .signal { display: inline-block; width: 5px; height: 5px; background: var(--cyan); margin-right: 10px; vertical-align: 2px; box-shadow: 0 0 10px var(--cyan); }
@@ -57,7 +57,7 @@ strong { color: var(--ink); font-weight: 650; }
 .lede { font-size: clamp(17px, 1.35vw, 19px); max-width: 60ch; margin: 22px 0 0; }
 .cta { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; margin-top: 34px; }
 .btn { display: inline-flex; align-items: center; gap: 18px; min-height: 52px; padding: 0 24px; border-radius: var(--radius-btn);
-  font: 600 12px/1 var(--display); text-decoration: none; color: var(--ink);
+  font: 600 14px/1 var(--display); text-decoration: none; color: var(--ink);
   border: 1px solid var(--line-strong); transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
 .btn:hover { transform: translateY(-3px); }
 .btn .icon { font-size: 18px; color: var(--edge); }
