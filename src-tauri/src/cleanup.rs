@@ -32,7 +32,8 @@
 //! folder there). Release builds ignore it. Tests build that test layout with
 //! `Layout::under` and never clean the real one.
 
-use std::collections::{HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::fs;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -172,6 +173,46 @@ pub struct FolderEntry {
     pub unreadable: u64,
 }
 
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct FileEntry {
+    pub name: String,
+    pub path: String,
+    pub bytes: u64,
+}
+
+/// The `TOP_FILES` biggest files offered so far: a min-heap, so a scan never
+/// holds the full file list. Equal sizes keep the path that sorts first, so
+/// both scan methods agree. Empty files are ignored.
+#[derive(Default)]
+pub(crate) struct TopFiles(BinaryHeap<Reverse<(u64, Reverse<PathBuf>)>>);
+
+impl TopFiles {
+    /// `path` is only built for a file that may get in.
+    fn offer(&mut self, bytes: u64, path: impl FnOnce() -> PathBuf) {
+        if bytes == 0 || (self.0.len() >= TOP_FILES && self.0.peek().is_some_and(|m| bytes < m.0 .0)) {
+            return;
+        }
+        self.0.push(Reverse((bytes, Reverse(path()))));
+        if self.0.len() > TOP_FILES {
+            self.0.pop();
+        }
+    }
+
+    /// Biggest first.
+    fn into_vec(self) -> Vec<FileEntry> {
+        self.0
+            .into_sorted_vec()
+            .into_iter()
+            .map(|Reverse((bytes, Reverse(p)))| FileEntry {
+                name: p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                path: p.to_string_lossy().into_owned(),
+                bytes,
+            })
+            .collect()
+    }
+}
+
 #[derive(Serialize, Clone, Debug, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FolderSizes {
@@ -198,6 +239,9 @@ pub struct FolderSizes {
     pub method: String,
     /// v1.3: Orbit ran as administrator (the file table needs it).
     pub is_admin: bool,
+    /// v1.8: the biggest files anywhere under `path`, biggest first. Only on the
+    /// folder that was scanned; `None` on folders kept for drill-down.
+    pub top_files: Option<Vec<FileEntry>>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -1397,6 +1441,7 @@ pub fn clean_all(layout: &Layout, defs: &[&CatDef], opts: &CleanOptions<'_>, ctl
 // ---------------------------------------------------------------------------
 
 const TOP_FOLDERS: usize = 40;
+const TOP_FILES: usize = 100;
 /// Folders this many levels below a scanned folder are kept for instant drill-down.
 const CACHE_DEPTH: u32 = 2;
 const CACHE_FOR: Duration = Duration::from_secs(10 * 60);
@@ -1411,7 +1456,7 @@ struct Measure {
     unreadable: u64,
 }
 
-fn measure(dir: &Path, depth: u32, ctl: &mut Ctl<'_>, cache: &mut Vec<FolderSizes>) -> Measure {
+fn measure(dir: &Path, depth: u32, ctl: &mut Ctl<'_>, cache: &mut Vec<FolderSizes>, files: &mut TopFiles) -> Measure {
     let mut m = Measure::default();
     let Ok(rd) = fs::read_dir(dir) else {
         m.unreadable = 1;
@@ -1437,7 +1482,7 @@ fn measure(dir: &Path, depth: u32, ctl: &mut Ctl<'_>, cache: &mut Vec<FolderSize
             if depth == 0 {
                 ctl.p.label = entry.file_name().to_string_lossy().into_owned();
             }
-            let sub = measure(&path, depth + 1, ctl, cache);
+            let sub = measure(&path, depth + 1, ctl, cache, files);
             m.bytes += sub.bytes;
             m.files += sub.files;
             m.unreadable += sub.unreadable;
@@ -1456,6 +1501,7 @@ fn measure(dir: &Path, depth: u32, ctl: &mut Ctl<'_>, cache: &mut Vec<FolderSize
             m.files += 1;
             here.files_here += 1;
             here.files_here_bytes += size;
+            files.offer(size, || entry.path());
             ctl.add(1, size);
         }
     }
@@ -1481,7 +1527,8 @@ fn measure(dir: &Path, depth: u32, ctl: &mut Ctl<'_>, cache: &mut Vec<FolderSize
 /// Returns the result for `path` plus every folder kept for drill-down.
 pub fn folder_sizes(path: &Path, ctl: &mut Ctl<'_>) -> (FolderSizes, Vec<FolderSizes>) {
     let mut cache = Vec::new();
-    measure(path, 0, ctl, &mut cache);
+    let mut files = TopFiles::default();
+    measure(path, 0, ctl, &mut cache, &mut files);
     let cancelled = ctl.cancelled();
     ctl.finish();
     let blank = FolderSizes {
@@ -1497,7 +1544,10 @@ pub fn folder_sizes(path: &Path, ctl: &mut Ctl<'_>) -> (FolderSizes, Vec<FolderS
     // The scanned folder is the last one pushed (post-order); none when it
     // could not be listed.
     match cache.pop() {
-        Some(top) if top.path == blank.path => (top, cache),
+        Some(mut top) if top.path == blank.path => {
+            top.top_files = Some(files.into_vec());
+            (top, cache)
+        }
         _ => (blank, Vec::new()),
     }
 }
@@ -2239,7 +2289,30 @@ mod tests {
         let big = kept.iter().find(|f| f.path.ends_with("Big")).unwrap();
         assert_eq!(big.folders[0].name, "a");
         assert_eq!(big.files_here_bytes, 300);
+        // Every file under the folder, biggest first; nothing through the junction.
+        let files = top.top_files.unwrap();
+        let got: Vec<(&str, u64)> = files.iter().map(|f| (f.name.as_str(), f.bytes)).collect();
+        assert_eq!(got, [("x.bin", 500), ("b.bin", 300), ("c.bin", 10), ("loose.bin", 7)]);
+        assert!(files[0].path.ends_with(r"Big\a\x.bin"));
+        assert!(big.top_files.is_none(), "only the scanned folder lists files");
         let _ = fs::remove_dir_all(&b);
+    }
+
+    #[test]
+    fn top_files_keeps_the_100_biggest() {
+        let mut t = TopFiles::default();
+        for i in 0..500u64 {
+            // Offered out of order; 0 is skipped.
+            let size = (i * 7) % 500;
+            t.offer(size, || PathBuf::from(format!(r"X:\f{size}")));
+        }
+        t.offer(400, || PathBuf::from(r"X:\a-tie"));
+        t.offer(1, || panic!("no path is built for a file that can't get in"));
+        let v = t.into_vec();
+        assert_eq!(v.len(), 100);
+        assert_eq!((v[0].name.as_str(), v[0].bytes), ("f499", 499));
+        // Two files of 400 compete for the last place: the path that sorts first stays.
+        assert_eq!((v[99].name.as_str(), v[99].bytes, v[98].bytes), ("a-tie", 400, 401));
     }
 
     #[test]

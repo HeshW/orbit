@@ -46,6 +46,23 @@
   min-width: 0;
 }
 
+.st-files-of {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.st-list .st-file {
+  grid-template-columns: minmax(80px, 1fr) minmax(80px, 1.4fr) minmax(40px, 0.4fr) 76px;
+}
+
+.st-file-folder {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 @media (max-width: 1100px) {
   .st-split {
     grid-template-columns: minmax(0, 1fr);

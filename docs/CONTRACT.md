@@ -555,8 +555,11 @@ CategoryClean { id, label: string, freedBytes, deletedFiles, skippedInUse, skipp
   skippedOther, keptNew: number, skipped: string|null /*whole category skipped, why*/ }
 FolderSizes { path: string, bytes, files: number, folders: FolderEntry[] /*top 40, biggest first*/,
   otherBytes, otherCount, filesHereBytes, filesHere, unreadable, links: number,
-  cancelled: boolean, scannedAt: number, cached: boolean }
+  cancelled: boolean, scannedAt: number, cached: boolean,
+  topFiles: FileEntry[]|null /*v1.8: 100 biggest files anywhere under path, biggest first, empty
+    files left out; null on cancel and on folders kept from a parent's scan*/ }
 FolderEntry { name, path: string, bytes, files, unreadable: number }
+FileEntry { name, path: string, bytes: number }
 DriveInfo { mount: string, name: string, total: number, available: number, removable: boolean }
 // event orbit://cleanup-progress
 Progress { job: "scan"|"clean"|"folders", label: string, step: number, steps: number,

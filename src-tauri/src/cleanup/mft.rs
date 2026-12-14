@@ -25,7 +25,7 @@ use windows::Win32::Storage::FileSystem::{
 use windows::Win32::System::Ioctl::{FSCTL_GET_NTFS_VOLUME_DATA, NTFS_VOLUME_DATA_BUFFER};
 use windows::Win32::System::IO::DeviceIoControl;
 
-use super::{now_unix, wide, Ctl, FolderEntry, FolderSizes, CACHE_DEPTH, NOT_LOCAL, TOP_FOLDERS};
+use super::{now_unix, wide, Ctl, FolderEntry, FolderSizes, TopFiles, CACHE_DEPTH, NOT_LOCAL, TOP_FOLDERS};
 
 const ROOT: usize = 5;
 /// Records below this are metafiles ($MFT, $Bitmap, ...) or reserved; the walk never lists them.
@@ -337,7 +337,7 @@ impl Table {
     }
 
     /// The walk's `measure`, with an explicit stack so folder depth can't overflow the thread stack.
-    fn measure(&self, at: usize, dir: &Path, ctl: &mut Ctl<'_>, cache: &mut Vec<FolderSizes>) {
+    fn measure(&self, at: usize, dir: &Path, ctl: &mut Ctl<'_>, cache: &mut Vec<FolderSizes>, files: &mut TopFiles) {
         struct Frame {
             at: usize,
             next: usize,
@@ -386,6 +386,7 @@ impl Table {
                     top.files += 1;
                     top.here.files_here += 1;
                     top.here.files_here_bytes = top.here.files_here_bytes.saturating_add(size);
+                    files.offer(size, || top.path.join(self.name_of(k)));
                     ctl.add(1, size);
                 }
                 continue;
@@ -426,7 +427,8 @@ impl Table {
     pub(crate) fn sizes(&self, dir: &Path, parts: &[String], ctl: &mut Ctl<'_>) -> Result<(FolderSizes, Vec<FolderSizes>), String> {
         let at = self.find(parts).ok_or("Folder not found in the file table.")?;
         let mut cache = Vec::new();
-        self.measure(at, dir, ctl, &mut cache);
+        let mut files = TopFiles::default();
+        self.measure(at, dir, ctl, &mut cache, &mut files);
         let cancelled = ctl.cancelled();
         ctl.finish();
         if cancelled {
@@ -438,7 +440,8 @@ impl Table {
             };
             return Ok((blank, Vec::new()));
         }
-        let top = cache.pop().ok_or("No result.")?;
+        let mut top = cache.pop().ok_or("No result.")?;
+        top.top_files = Some(files.into_vec());
         Ok((top, cache))
     }
 }

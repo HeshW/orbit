@@ -115,7 +115,16 @@ function listing(path) {
     otherBytes: 0, otherCount: 0, filesHereBytes, filesHere: 12,
     unreadable: folders.reduce((a, f) => a + f.unreadable, 0), links: path === 'C:\\Users\\you' ? 1 : 0,
     cancelled: false, scannedAt: now(), cached: false, method: 'walk', isAdmin: false,
+    topFiles: topFiles(base, names),
   };
+}
+
+function topFiles(base, names) {
+  const kinds = ['.mp4', '.zip', '.iso', '.pak', '.vhdx', '.bin'];
+  return Array.from({ length: 100 }, (_, i) => {
+    const name = `file-${i + 1}${kinds[i % kinds.length]}`;
+    return { name, path: `${base}\\${names[i % names.length]}\\${name}`, bytes: Math.round((8 * GB) / (1 + i * 0.3)) };
+  });
 }
 
 export default {
@@ -195,12 +204,12 @@ export default {
     const drive = norm.slice(0, 3).toUpperCase();
     if (!DRIVES.some((d) => d.mount === drive)) throw "That folder doesn't exist.";
     const parent = norm.replace(/\\[^\\]+$/, '') || norm;
-    if (!fresh && TREE[parent] && norm !== drive) return { ...listing(norm), cached: true };
+    if (!fresh && TREE[parent] && norm !== drive) return { ...listing(norm), cached: true, topFiles: null };
     begin('folders');
     try {
       const l = listing(norm);
       await steps('folders', l.folders.slice(0, 6), ctx, (f) => [f.name, f.files, f.bytes]);
-      if (cancel.folders) return { ...listing(norm), folders: [], bytes: 0, files: 0, cancelled: true };
+      if (cancel.folders) return { ...listing(norm), folders: [], bytes: 0, files: 0, topFiles: null, cancelled: true };
       const admin = ctx.isAdmin();
       return { ...l, method: admin ? 'mft' : 'walk', isAdmin: admin };
     } finally {

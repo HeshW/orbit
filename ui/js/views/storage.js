@@ -1,5 +1,6 @@
 // Storage: what fills a drive. Pick a drive or folder, see the folder list and the disk map
-// (optimize/treemap.js) side by side, drill down and open a folder in File Explorer.
+// (optimize/treemap.js) side by side, drill down and open a folder in File Explorer. The
+// Largest files tab lists the biggest files from the same scan.
 // Uses cleanup_folder_sizes; read only, there is no delete here.
 import { call, onEvent } from '../api.js';
 import { escapeHtml, bytes, time } from '../format.js';
@@ -9,7 +10,8 @@ import { mountMap } from './optimize/treemap.js';
 
 let root = null;
 const els = {};
-const big = { drives: [], path: '', data: null, scanning: false, progress: null, error: null, seen: new Map(), map: null, sel: null };
+const big = { drives: [], path: '', data: null, scanning: false, progress: null, error: null, seen: new Map(), map: null, sel: null, tab: 'folders' };
+const TABS = [{ id: 'folders', label: 'Folders' }, { id: 'files', label: 'Largest files' }];
 
 const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
 const text = (s) => escapeHtml(String(s ?? ''));
@@ -108,6 +110,41 @@ function rowHtml(f, max) {
     </li>`;
 }
 
+/** The nearest measured folder at or above `path` whose scan listed files. */
+function filesFor(path) {
+  for (let p = path; p; p = parentOf(p)) {
+    const hit = big.seen.get(p.toLowerCase());
+    if (hit?.topFiles) return hit;
+  }
+  return null;
+}
+
+function filesHtml(d) {
+  const scan = filesFor(d.path);
+  if (!scan) return '<p class="lv-help cl-folder-help">Measure again to list the files here.</p>';
+  const max = scan.topFiles[0]?.bytes || 1;
+  const rows = scan.topFiles.map((f) => {
+    const folder = parentOf(f.path) || '';
+    return `<li class="cl-row">
+      <span class="cl-row-main st-file" title="${text(f.path)}">
+        <span class="cl-row-name">${icon('i-file')}<span>${text(f.name)}</span></span>
+        <span class="st-file-folder">${text(folder)}</span>
+        <span class="cl-row-bar" aria-hidden="true"><span style="width:${Math.max(0.5, (f.bytes / max) * 100).toFixed(1)}%"></span></span>
+        <span class="cl-row-size">${text(bytes(f.bytes))}</span>
+      </span>
+      <button type="button" class="btn btn--ghost btn--sm cl-row-open" data-cl-open="${text(f.path)}" title="Show in File Explorer">Open folder</button>
+    </li>`;
+  }).join('');
+  return `<p class="lv-help st-files-of">The biggest files in ${text(scan.path)}</p>
+    <ul class="cl-rows st-list st-files" aria-label="Largest files">${rows || '<li class="cl-row cl-row--empty">There are no files here.</li>'}</ul>`;
+}
+
+function setTab(id, focus = false) {
+  big.tab = id;
+  render();
+  if (focus) els.big.querySelector(`[data-st-tab="${id}"]`)?.focus();
+}
+
 function render() {
   if (!root) return;
   const drives = big.drives.map((d) => {
@@ -142,7 +179,10 @@ function render() {
         <button type="button" class="btn btn--ghost btn--sm" data-cl-open="${text(d.path)}" title="Open in File Explorer">Open in Explorer</button>
         <button type="button" class="icon-btn" data-cl-refresh-folder aria-label="Measure again" title="Measure again${d.cached ? ' (these sizes came from the scan of a parent folder)' : ''}"${big.scanning ? ' disabled' : ''}>${icon('i-refresh')}</button>
       </div>
-      <div class="st-split">
+      <div class="ar-tabs" role="tablist" aria-label="Storage">
+        ${TABS.map((t) => `<button type="button" class="ar-tab" role="tab" data-st-tab="${t.id}" aria-selected="${big.tab === t.id}" tabindex="${big.tab === t.id ? 0 : -1}">${t.label}</button>`).join('')}
+      </div>
+      ${big.tab === 'files' ? filesHtml(d) : `<div class="st-split">
       <ul class="cl-rows st-list" aria-label="Folders by size">
         ${d.folders.map((f) => rowHtml(f, max)).join('')}
         ${d.filesHere ? `<li class="cl-row cl-row--files"><span class="cl-row-main"><span class="cl-row-name">${icon('i-file')}<span>Files in this folder</span></span>
@@ -151,7 +191,7 @@ function render() {
         ${!d.folders.length && !d.filesHere ? '<li class="cl-row cl-row--empty">This folder is empty.</li>' : ''}
       </ul>
       <div class="st-map">${mapHtml(d)}</div>
-      </div>
+      </div>`}
       ${notes.length ? `<p class="lv-help cl-folder-note">${text(notes.join(' '))}</p>` : ''}
       <p class="micro cl-folder-when">Measured ${text(time(d.scannedAt))}. ${d.method === 'mft' ? 'Sizes are space used on disk.' : 'Sizes are file sizes.'}</p>`;
   }
@@ -242,6 +282,11 @@ export function mount(paneEl) {
       call('cleanup_cancel', { job: cancel.dataset.clCancel }).catch(() => {});
       return;
     }
+    const tab = t.closest('[data-st-tab]');
+    if (tab) {
+      setTab(tab.dataset.stTab, true);
+      return;
+    }
     const go = t.closest('[data-cl-go]');
     if (go && go.dataset.clGo && !go.disabled) {
       openFolder(go.dataset.clGo);
@@ -258,6 +303,11 @@ export function mount(paneEl) {
     }
     if (t.closest('[data-st-admin]')) restartAsAdmin().then(render);
     else if (t.closest('[data-cl-refresh-folder]') && big.data) openFolder(big.data.path, { fresh: true });
+  });
+  root.addEventListener('keydown', (ev) => {
+    if (!ev.target.closest('[data-st-tab]') || (ev.key !== 'ArrowLeft' && ev.key !== 'ArrowRight')) return;
+    ev.preventDefault();
+    setTab(big.tab === 'folders' ? 'files' : 'folders', true);
   });
   root.querySelector('[data-cl-path]').addEventListener('submit', (ev) => {
     ev.preventDefault();

@@ -10,6 +10,10 @@ Cleanup > Biggest folders; Cleanup keeps one link to it. Read only: nothing is d
 - The folder list and the disk map (`disk-map.md`) show the same folder side by side (stacked
   below 1100 px). Click a row or a box to look inside; the breadcrumb, Up and Backspace go back.
 - "Open folder" / "Open in Explorer" opens a folder in File Explorer.
+- The Largest files tab lists the 100 biggest files under the measured folder or drive, with
+  name, folder and size; "Open folder" shows the file in File Explorer. It comes from the same
+  scan (both methods), kept in a 100-entry heap, links and junctions not followed. In a folder
+  opened from a parent's scan it keeps the parent's list and names it.
 - Without administrator rights a note says measuring is slower and offers Restart as
   administrator (`fast-folder-sizes.md`).
 - Palette: "Storage" (Go to).

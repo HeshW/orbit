@@ -199,6 +199,12 @@ fn record_details() {
     assert_eq!((a.name.as_str(), a.bytes, a.files), ("A", 4096 + 8192 + 12288 + 1000, 4));
     assert_eq!(top.bytes, a.bytes);
     assert_eq!(kept.len(), 1);
+    // Biggest files: nothing behind the junction, stale, free, torn or zero-size.
+    let files: Vec<(&str, u64)> = top.top_files.as_ref().unwrap().iter().map(|f| (f.path.as_str(), f.bytes)).collect();
+    assert_eq!(
+        files,
+        [(r"X:\A\spilled.bin", 12288), (r"X:\A\sparse.bin", 8192), (r"X:\A\plain.bin", 4096), (r"X:\A\link1", 1000)]
+    );
     let (sub, _) = with_ctl(|ctl| t.sizes(Path::new(r"X:\a"), &["a".to_string()], ctl)).unwrap();
     assert_eq!(sub.files_here, 4);
     assert!(with_ctl(|ctl| t.sizes(Path::new(r"X:\Junction"), &["Junction".to_string()], ctl)).is_err());

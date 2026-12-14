@@ -1547,6 +1547,16 @@ async function storageView(page, base, watch) {
     throw new Error('Backspace does not go up one folder in the disk map');
   });
 
+  await page.click(`${pane} [data-st-tab="files"]`);
+  const files = await page.locator(`${pane} .st-files .cl-row`).count();
+  if (files !== 100) throw new Error(`Largest files lists ${files} rows`);
+  const row = await page.locator(`${pane} .st-files .cl-row`).first().innerText();
+  if (!/file-1\.mp4/.test(row) || !/C:\\/.test(row) || !/GB/.test(row) || !/Open folder/.test(row)) throw new Error(`a largest file row is incomplete: ${row}`);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForSelector(`${pane} .cl-tm-box`, { timeout: WAIT }).catch(() => {
+    throw new Error('the Folders tab does not come back');
+  });
+
   await showView(page, 'optimize');
   await page.click('#view-optimize .op-tabs [data-tab="cleanup"]');
   await page.click('#op-pane-cleanup [data-cl-storage]');
