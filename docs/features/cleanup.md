@@ -1,7 +1,7 @@
 # Feature: disk cleanup (v0.5, 7c), Optimize > Cleanup
 
 Two panels. **Junk files** sizes a fixed list of junk categories and deletes only the ones the
-user ticks, after a confirm. **Biggest folders** measures a drive or folder and lets the user
+user ticks, after a confirm. **Biggest folders** (since 1.8 in the Storage view, `storage.md`) measures a drive or folder and lets the user
 drill down and open folders in File Explorer. It never deletes anything. Health's "Free up
 space" button opens this tab. Shapes and commands are in `docs/CONTRACT.md` ("v0.5").
 

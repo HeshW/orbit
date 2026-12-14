@@ -1350,3 +1350,10 @@ and snapshot; they fill the 0.4 fields (two disks, five GPU engines in the real 
 `sessionId` 1 for the user's processes and 0 for services, `netRxBps`/`netTxBps` null,
 `perApp { available: false, reason: "Needs administrator rights. Use Run as admin." }`).
 Every view must run in a plain browser against the mock (`ui/` served over HTTP).
+
+**v1.8: Storage view**
+- A new view `storage` (`#view-storage`, `views/storage.js`) takes sidebar slot and key 5;
+  Optimize > Cleanup loses Biggest folders and links to it (`data-cl-storage`). No new command.
+- `users` keeps its view but has no number key; its sidebar item (`hidden`) and palette
+  entries appear only when `list_sessions` returns two or more different users. The palette
+  "Go to" group leaves out any view whose sidebar item is hidden. See `docs/features/storage.md`.
