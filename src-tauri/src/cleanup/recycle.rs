@@ -7,6 +7,8 @@
 //!   on-disk name (no `..`, short names, streams, trailing dots or spaces,
 //!   links anywhere in it). Protected folders are compared component by
 //!   component, ignoring case.
+//! - While it works, the folders above the item are held open and one of them
+//!   holds a guard file, so none can be swapped for a link.
 //! - "Never permanent" has three layers: checks before the shell is asked
 //!   (fixed drive, a Recycle Bin that is on and big enough, paths short
 //!   enough for it); a progress sink that aborts any delete Windows has not
@@ -16,22 +18,23 @@
 use std::fs;
 use std::os::windows::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::Arc;
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 use windows::core::{implement, HRESULT, PCWSTR};use windows::Win32::Foundation::{E_ABORT, WIN32_ERROR};
 use windows::Win32::Storage::FileSystem::{
-    CreateFileW, GetDriveTypeW, GetVolumeNameForVolumeMountPointW, FILE_ATTRIBUTE_DIRECTORY,
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SYSTEM, FILE_FLAG_BACKUP_SEMANTICS,
+    CreateFileW, GetDriveTypeW, GetVolumeNameForVolumeMountPointW, CREATE_NEW, DELETE,
+    FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_TEMPORARY, FILE_FLAG_DELETE_ON_CLOSE,
+    FILE_GENERIC_WRITE, FILE_SHARE_MODE, FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SYSTEM, FILE_FLAG_BACKUP_SEMANTICS,
     FILE_FLAG_OPEN_REPARSE_POINT, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, FILE_SHARE_READ,
     FILE_SHARE_WRITE, OPEN_EXISTING,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoUninitialize, CLSCTX_ALL, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Registry::{
     RegCloseKey, RegEnumKeyExW, RegGetValueW, RegOpenKeyExW, HKEY, HKEY_CURRENT_USER,
-    HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_DWORD, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
+    HKEY_LOCAL_MACHINE, HKEY_USERS, KEY_READ, REG_ROUTINE_FLAGS, RRF_NOEXPAND, RRF_RT_REG_DWORD, RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
 };
 use windows::Win32::UI::Shell::{
     FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData,
@@ -123,10 +126,20 @@ pub struct Protected {
 
 /// The folders in a profile that Windows and other apps expect to exist. Their
 /// contents may be deleted; the folder itself may not.
-const PROFILE_FOLDERS: [&str; 13] = [
-    "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "OneDrive",
-    "AppData", r"AppData\Local", r"AppData\Roaming", r"AppData\LocalLow",
-    r"AppData\Local\Microsoft", r"AppData\Local\Microsoft\Windows",
+const PROFILE_FOLDERS: [&str; 17] = [
+    "desktop", "documents", "downloads", "pictures", "music", "videos", "onedrive",
+    "appdata", r"appdata\local", r"appdata\roaming", r"appdata\locallow",
+    r"appdata\local\microsoft", r"appdata\local\microsoft\windows", r"appdata\local\packages",
+    r"appdata\roaming\microsoft", r"appdata\roaming\microsoft\windows",
+    r"appdata\roaming\microsoft\windows\start menu",
+];
+
+/// Saved passwords, certificates and encryption keys: nothing in them goes.
+const PROFILE_SECRETS: [&str; 7] = [
+    r"appdata\roaming\microsoft\protect", r"appdata\roaming\microsoft\crypto",
+    r"appdata\roaming\microsoft\credentials", r"appdata\roaming\microsoft\systemcertificates",
+    r"appdata\roaming\microsoft\vault", r"appdata\local\microsoft\credentials",
+    r"appdata\local\microsoft\vault",
 ];
 
 /// The account's registry, seen from its profile folder. Losing it signs the
@@ -138,6 +151,16 @@ fn is_registry_file(rest: &[String]) -> bool {
         ["appdata", "local", "microsoft", "windows", n] => n.starts_with("usrclass"),
         _ => false,
     }
+}
+
+/// Whether `rest` (lower-case parts below a profile folder) has to stay.
+fn kept_in_profile(rest: &[String]) -> bool {
+    let joined = rest.join("\\");
+    let secret = PROFILE_SECRETS.iter().any(|s| joined.strip_prefix(s).is_some_and(|r| r.is_empty() || r.starts_with('\\')));
+    // OneDrive can hold the main folders, one level down.
+    let onedrive = rest.first().is_some_and(|n| n == "onedrive" || n.starts_with("onedrive - "))
+        && (rest.len() == 1 || (rest.len() == 2 && ["desktop", "documents", "pictures", "music", "videos"].contains(&rest[1].as_str())));
+    rest.is_empty() || PROFILE_FOLDERS.contains(&joined.as_str()) || secret || onedrive || is_registry_file(rest)
 }
 
 /// `a` equals `b` or contains it.
@@ -165,12 +188,8 @@ impl Protected {
         self.exact.extend(forms(p).into_iter().map(|f| (f, why)));
     }
 
-    /// A profile folder and the folders in it that stay.
+    /// A profile folder: see `kept_in_profile`.
     fn profile(&mut self, p: &Path) {
-        self.exact(p, PROTECTED);
-        for sub in PROFILE_FOLDERS {
-            self.exact(&p.join(sub), PROTECTED);
-        }
         self.profiles.extend(forms(p));
     }
 
@@ -193,20 +212,18 @@ impl Protected {
                 return Some(why);
             }
         }
-        if self.profiles.iter().any(|p| holds(p, target) && is_registry_file(&target[p.len()..])) {
-            return Some(PROTECTED);
+        for p in &self.profiles {
+            if holds(target, p) || (holds(p, target) && kept_in_profile(&target[p.len()..])) {
+                return Some(PROTECTED);
+            }
         }
         for u in &self.users {
             if holds(target, u) {
                 return Some(PROTECTED);
             }
-            if holds(u, target) && target.len() > u.len() {
-                // The same rules for any name under <users>, listed or not.
-                let inside = &target[u.len() + 1..];
-                let kept = inside.join("\\");
-                if inside.is_empty() || PROFILE_FOLDERS.iter().any(|f| f.to_lowercase() == kept) || is_registry_file(inside) {
-                    return Some(PROTECTED);
-                }
+            // The same rules for any name under <users>, listed or not.
+            if holds(u, target) && kept_in_profile(&target[u.len() + 1..]) {
+                return Some(PROTECTED);
             }
         }
         None
@@ -230,7 +247,12 @@ impl Protected {
         for p in listed_profiles() {
             out.profile(&p);
         }
-        // Where this user's folders really are, if they were moved.
+        // Where signed-in accounts keep their folders, if they were moved. Orbit
+        // may run as another account than the person using it.
+        for p in moved_folders() {
+            out.exact(&p, PROTECTED);
+        }
+        // And the account Orbit runs as, asked directly.
         for id in [
             &FOLDERID_LocalAppData, &FOLDERID_RoamingAppData, &FOLDERID_LocalAppDataLow, &FOLDERID_Desktop,
             &FOLDERID_Documents, &FOLDERID_Downloads, &FOLDERID_Pictures, &FOLDERID_Music, &FOLDERID_Videos,
@@ -287,14 +309,24 @@ fn reg_dword(hive: HKEY, key: &str, name: &str) -> Option<u32> {
     (res == WIN32_ERROR(0)).then_some(value)
 }
 
-/// Every profile folder Windows knows, wherever it is.
-fn listed_profiles() -> Vec<PathBuf> {
-    const KEY: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+fn reg_text(hive: HKEY, key: &str, name: &str, flags: REG_ROUTINE_FLAGS) -> Option<String> {
+    let (k, n) = (wide(key), wide(name));
+    let mut buf = [0u16; 512];
+    let mut size = std::mem::size_of_val(&buf) as u32;
+    // SAFETY: NUL-terminated strings; the buffer is `size` bytes.
+    let res = unsafe {
+        RegGetValueW(hive, PCWSTR(k.as_ptr()), PCWSTR(n.as_ptr()), flags, None, Some(buf.as_mut_ptr().cast()), Some(&mut size))
+    };
+    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+    (res == WIN32_ERROR(0)).then(|| String::from_utf16_lossy(&buf[..len]))
+}
+
+fn reg_subkeys(hive: HKEY, key: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut root = HKEY::default();
-    let k = wide(KEY);
+    let k = wide(key);
     // SAFETY: NUL-terminated key; `root` is a valid out pointer.
-    if unsafe { RegOpenKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(k.as_ptr()), 0, KEY_READ, &mut root) } != WIN32_ERROR(0) {
+    if unsafe { RegOpenKeyExW(hive, PCWSTR(k.as_ptr()), 0, KEY_READ, &mut root) } != WIN32_ERROR(0) {
         return out;
     }
     for i in 0..256 {
@@ -307,21 +339,48 @@ fn listed_profiles() -> Vec<PathBuf> {
         if res != WIN32_ERROR(0) {
             break;
         }
-        let sub = wide(&format!(r"{KEY}\{}", String::from_utf16_lossy(&name[..len as usize])));
-        let value = wide("ProfileImagePath");
-        let mut buf = [0u16; 512];
-        let mut size = std::mem::size_of_val(&buf) as u32;
-        // SAFETY: NUL-terminated strings; the buffer is `size` bytes.
-        let res = unsafe {
-            RegGetValueW(HKEY_LOCAL_MACHINE, PCWSTR(sub.as_ptr()), PCWSTR(value.as_ptr()), RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, None, Some(buf.as_mut_ptr().cast()), Some(&mut size))
-        };
-        if res == WIN32_ERROR(0) {
-            let n = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-            out.push(PathBuf::from(String::from_utf16_lossy(&buf[..n])));
-        }
+        out.push(String::from_utf16_lossy(&name[..len as usize]));
     }
     // SAFETY: opened above, closed once.
     let _ = unsafe { RegCloseKey(root) };
+    out
+}
+
+const PROFILE_LIST: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+
+fn profile_path(sid: &str) -> Option<PathBuf> {
+    reg_text(HKEY_LOCAL_MACHINE, &format!(r"{PROFILE_LIST}\{sid}"), "ProfileImagePath", RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ).map(PathBuf::from)
+}
+
+/// Every profile folder Windows knows, wherever it is.
+fn listed_profiles() -> Vec<PathBuf> {
+    reg_subkeys(HKEY_LOCAL_MACHINE, PROFILE_LIST).iter().filter_map(|sid| profile_path(sid)).collect()
+}
+
+/// A shell folder's registry text, with %USERPROFILE% meaning that account's.
+fn in_profile(raw: &str, profile: &Path) -> Option<PathBuf> {
+    const VAR: &str = "%userprofile%";
+    let out = match raw.get(..VAR.len()) {
+        Some(head) if head.eq_ignore_ascii_case(VAR) => format!("{}{}", profile.to_string_lossy(), &raw[VAR.len()..]),
+        _ => raw.to_string(),
+    };
+    (!out.is_empty() && !out.contains('%')).then(|| PathBuf::from(out))
+}
+
+/// The main folders of every account whose registry is loaded. Accounts that
+/// are signed out can't be asked; their default folders are covered by name.
+fn moved_folders() -> Vec<PathBuf> {
+    const NAMES: [&str; 8] = [
+        "Desktop", "Personal", "{374DE290-123F-4565-9164-39C4925E467B}", "My Pictures", "My Music", "My Video",
+        "AppData", "Local AppData",
+    ];
+    let mut out = Vec::new();
+    for sid in reg_subkeys(HKEY_USERS, "") {
+        let Some(profile) = profile_path(&sid) else { continue };
+        let key = format!(r"{sid}\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders");
+        let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ | RRF_NOEXPAND;
+        out.extend(NAMES.iter().filter_map(|n| reg_text(HKEY_USERS, &key, n, flags)).filter_map(|raw| in_profile(&raw, &profile)));
+    }
     out
 }
 
@@ -427,6 +486,33 @@ fn pin_parents(path: &str) -> Result<Vec<Owned>, &'static str> {
         held.push(h);
     }
     Ok(held)
+}
+
+/// A hidden file of Orbit's own beside the target, held until the move is over.
+/// A folder can only be turned into a link while it is empty, and this file
+/// can't be moved or deleted while Orbit holds it, so the pinned folders stay
+/// what they were checked to be. Windows removes it when the handle closes.
+/// A drive's root can't become a link, so nothing is needed there.
+fn guard_parent(path: &str) -> Result<Option<Owned>, &'static str> {
+    static NEXT: AtomicU32 = AtomicU32::new(0);
+    let Some(end) = path.rfind('\\').filter(|&i| i > 2) else {
+        return Ok(None);
+    };
+    let n = NEXT.fetch_add(1, Ordering::SeqCst);
+    let w = wide(&super::to_verbatim(&format!(r"{}\.orbit-guard-{}-{n}.tmp", &path[..end], std::process::id())));
+    // SAFETY: `w` is NUL-terminated and outlives the call.
+    let h = unsafe {
+        CreateFileW(
+            PCWSTR(w.as_ptr()),
+            FILE_GENERIC_WRITE.0 | DELETE.0,
+            FILE_SHARE_MODE(0),
+            None,
+            CREATE_NEW,
+            FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_TEMPORARY | FILE_FLAG_DELETE_ON_CLOSE,
+            None,
+        )
+    };
+    h.map(|h| Some(Owned(h))).map_err(|_| "Orbit could not lock the folder this is in, so nothing was deleted. Restart as administrator and try again.")
 }
 
 /// Size, file count and longest path under a folder. Links inside are counted
@@ -589,8 +675,14 @@ fn shell_recycle(path: &str, seen: Arc<Seen>) -> windows::core::Result<bool> {
 
 /// Checks everything again, then moves the item to the Recycle Bin.
 pub fn recycle(input: &str, protected: &Protected) -> Result<DeleteTarget, String> {
-    // Pinned before the checks, so nothing on the way can be swapped between them and the move.
-    let _parents = pin_parents(&plain_path(input)?)?;
+    // Refused paths are refused before anything is opened or written.
+    let path = plain_path(input)?;
+    if let Some(why) = protected.refusal(&path_parts(&path).ok_or(NOT_A_PATH)?) {
+        return Err(why.to_string());
+    }
+    // Held from before the checks until after the move, so nothing on the way can be swapped.
+    let _parents = pin_parents(&path)?;
+    let _guard = guard_parent(&path)?;
     let target = check(input, protected)?;
     let seen = Arc::new(Seen::default());
     let (path, for_thread) = (target.path.clone(), seen.clone());

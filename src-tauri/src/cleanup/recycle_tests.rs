@@ -92,6 +92,15 @@ fn protected_places_are_refused() {
     }
     // The known folders and the registry, for this account and any other.
     for who in [profile.clone(), format!(r"{users}\someone-else")] {
+        for kept in [
+            r"AppData\Roaming\Microsoft", r"AppData\Local\Packages", r"AppData\Roaming\Microsoft\Protect\S-1-5\key",
+            r"AppData\Local\Microsoft\Credentials\abc", "OneDrive", r"OneDrive\Desktop", r"OneDrive - Contoso\Documents",
+        ] {
+            assert!(p.refusal(&parts(&format!(r"{who}\{kept}"))).is_some(), "{who} {kept}");
+        }
+        for fine in ["OneDrive.zip", r"OneDrive\Desktop\old.zip", r"AppData\Roaming\Microsoft\Teams", r"AppData\Local\Packages\Some.App"] {
+            assert_eq!(p.refusal(&parts(&format!(r"{who}\{fine}"))), None, "{who} {fine}");
+        }
         for kept in ["Documents", "downloads", r"AppData\Local\Microsoft", "NTUSER.DAT", "ntuser.dat.LOG1", r"AppData\Local\Microsoft\Windows\UsrClass.dat"] {
             assert!(p.refusal(&parts(&format!(r"{who}\{kept}"))).is_some(), "{who} {kept}");
         }
@@ -170,6 +179,36 @@ fn missing_items_are_refused() {
 }
 
 #[test]
+fn the_folder_above_the_target_cannot_be_emptied() {
+    let b = base("guard");
+    let p = b.join("p");
+    fs::create_dir_all(&p).unwrap();
+    let f = p.join("t.txt");
+    fs::write(&f, b"x").unwrap();
+    let guard = guard_parent(&s(&f)).unwrap();
+    fs::remove_file(&f).unwrap();
+    let left: Vec<_> = fs::read_dir(&p).unwrap().map(|e| e.unwrap().path()).collect();
+    assert_eq!(left.len(), 1);
+    assert!(fs::remove_file(&left[0]).is_err());
+    assert!(fs::rename(&left[0], b.join("away")).is_err());
+    drop(guard);
+    assert_eq!(fs::read_dir(&p).unwrap().count(), 0);
+    assert!(guard_parent(r"C:\file.txt").unwrap().is_none());
+}
+
+#[test]
+fn moved_folders_use_their_own_accounts_profile() {
+    let bob = Path::new(r"D:\Users\bob");
+    assert_eq!(in_profile(r"%UserProfile%\Docs", bob), Some(PathBuf::from(r"D:\Users\bob\Docs")));
+    assert_eq!(in_profile(r"E:\bob\pictures", bob), Some(PathBuf::from(r"E:\bob\pictures")));
+    assert_eq!(in_profile(r"%HOMESHARE%\x", bob), None);
+    assert_eq!(in_profile("", bob), None);
+    // This PC's own, so the registry reading is exercised.
+    let mine = known_folder(&FOLDERID_Documents).unwrap();
+    assert!(moved_folders().iter().any(|p| s(p).eq_ignore_ascii_case(&s(&mine))));
+}
+
+#[test]
 fn bin_pre_checks() {
     let ok = Bin { drive_type: DRIVE_FIXED, exists: true, turned_off: false, limit: 1000 };
     assert!(bin_allows(&ok, 999, 200).is_ok());
@@ -212,4 +251,6 @@ fn recycles_a_scratch_file_and_folder() {
     fs::write(d.join("sub").join("a.txt"), b"a").unwrap();
     assert!(recycle(&s(&d), &nothing()).unwrap().is_dir);
     assert!(!d.exists());
+    // Nothing of the guard is left beside them.
+    assert_eq!(fs::read_dir(&b).unwrap().count(), 0);
 }
