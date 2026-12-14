@@ -1356,7 +1356,13 @@ Every view must run in a plain browser against the mock (`ui/` served over HTTP)
 
 **v1.8: Storage view**
 - A new view `storage` (`#view-storage`, `views/storage.js`) takes sidebar slot and key 5;
-  Optimize > Cleanup loses Biggest folders and links to it (`data-cl-storage`). No new command.
+  Optimize > Cleanup loses Biggest folders and links to it (`data-cl-storage`).
+- `storage_delete_check({ path }) -> Result<DeleteTarget, String>` (read only) and
+  `storage_recycle({ path }) -> Result<DeleteTarget, String>` (moves one item to the Recycle
+  Bin, never a permanent delete; runs every check again; clears the folder size cache).
+  `DeleteTarget { path: string /*real on-disk path*/, isDir: boolean, bytes: number,
+  files: number }`. The refusal rules are in `docs/features/storage.md`. UI hooks
+  `data-st-del`, `data-st-tm-del`. Mock: `ui/js/mock/cleanup.js`.
 - `users` keeps its view but has no number key; its sidebar item (`hidden`) and palette
   entries appear only when `list_sessions` returns two or more different users. The palette
   "Go to" group leaves out any view whose sidebar item is hidden. See `docs/features/storage.md`.

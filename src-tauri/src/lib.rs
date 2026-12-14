@@ -132,6 +132,9 @@ pub fn run() {
             cleanup::cleanup_cancel,
             cleanup::cleanup_drives,
             cleanup::cleanup_folder_sizes,
+            // storage: delete to the Recycle Bin (v1.8)
+            cleanup::recycle::storage_delete_check,
+            cleanup::recycle::storage_recycle,
             // optimize: cleanup, developer leftovers and their hold (v1.2)
             cleanup::devleft::devleft_state,
             cleanup::devleft::devleft_add_folder,

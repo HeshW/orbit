@@ -1,16 +1,17 @@
 // Storage: what fills a drive. Pick a drive or folder, see the folder list and the disk map
 // (optimize/treemap.js) side by side, drill down and open a folder in File Explorer. The
 // Largest files tab lists the biggest files from the same scan.
-// Uses cleanup_folder_sizes; read only, there is no delete here.
+// Uses cleanup_folder_sizes. Delete moves one item to the Recycle Bin; every guard is in
+// Rust (cleanup/recycle.rs), so this file only asks and shows the answer.
 import { call, onEvent } from '../api.js';
 import { escapeHtml, bytes, time } from '../format.js';
 import { store } from '../store.js';
-import { toast, restartAsAdmin } from '../app.js';
+import { toast, restartAsAdmin, confirmDialog } from '../app.js';
 import { mountMap } from './optimize/treemap.js';
 
 let root = null;
 const els = {};
-const big = { drives: [], path: '', data: null, scanning: false, progress: null, error: null, seen: new Map(), map: null, sel: null, tab: 'folders' };
+const big = { drives: [], path: '', data: null, scanning: false, progress: null, error: null, seen: new Map(), map: null, sel: null, tab: 'folders', deleting: false };
 const TABS = [{ id: 'folders', label: 'Folders' }, { id: 'files', label: 'Largest files' }];
 
 const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
@@ -107,7 +108,72 @@ function rowHtml(f, max) {
         <span class="cl-row-files">${text(plural(f.files, 'file'))}</span>
       </button>
       <button type="button" class="btn btn--ghost btn--sm cl-row-open" data-cl-open="${text(f.path)}" title="Open in File Explorer">Open folder</button>
+      ${deleteButton(f)}
     </li>`;
+}
+
+function deleteButton(f) {
+  return `<button type="button" class="btn btn--ghost btn--sm st-del" data-st-del="${text(f.path)}" title="Move ${text(f.name)} to the Recycle Bin">Delete</button>`;
+}
+
+/* ---------- delete ---------- */
+
+/** Takes a deleted item out of the sizes already on screen, so nothing is measured again. */
+function forget(target) {
+  const gone = target.path.toLowerCase();
+  const under = (p, dir) => p.toLowerCase().startsWith(`${dir}\\`);
+  const all = [...big.seen.values()];
+  const listed = all.flatMap((d) => [...d.folders, ...(d.topFiles || [])]).find((e) => e.path.toLowerCase() === gone);
+  const size = listed?.bytes ?? target.bytes;
+  const files = target.isDir ? (listed?.files ?? target.files) : 1;
+  const less = (n, by) => Math.max(0, n - by);
+  for (const [key, d] of big.seen) {
+    const dir = d.path.replace(/\\$/, '').toLowerCase();
+    if (key === gone || under(key, gone)) {
+      big.seen.delete(key);
+      continue;
+    }
+    if (!under(gone, dir)) continue;
+    const rest = gone.slice(dir.length + 1);
+    const child = d.folders.find((f) => f.path.toLowerCase() === `${dir}\\${rest.split('\\')[0]}`);
+    if (child && child.path.toLowerCase() === gone) d.folders = d.folders.filter((f) => f !== child);
+    else if (child) {
+      child.bytes = less(child.bytes, size);
+      child.files = less(child.files, files);
+    } else if (!rest.includes('\\') && !target.isDir) {
+      d.filesHere = less(d.filesHere, 1);
+      d.filesHereBytes = less(d.filesHereBytes, size);
+    } else {
+      d.otherBytes = less(d.otherBytes, size);
+    }
+    d.bytes = less(d.bytes, size);
+    d.files = less(d.files, files);
+    if (d.topFiles) d.topFiles = d.topFiles.filter((f) => f.path.toLowerCase() !== gone && !under(f.path, gone));
+  }
+}
+
+async function remove(path) {
+  if (big.deleting || big.scanning) return;
+  big.deleting = true;
+  try {
+    const t = await call('storage_delete_check', { path });
+    const what = t.isDir ? `Folder with ${plural(t.files, 'file')}` : 'File';
+    const ok = await confirmDialog({
+      title: 'Move to the Recycle Bin?',
+      body: `${t.path}\n${what}, ${bytes(t.bytes)}`,
+      confirmLabel: 'Delete',
+      danger: true,
+    });
+    if (!ok) return;
+    await call('storage_recycle', { path: t.path });
+    forget(t);
+    render();
+    toast('Moved to the Recycle Bin. The space is free once you empty it.');
+  } catch (err) {
+    toast(errMsg(err), 'error');
+  } finally {
+    big.deleting = false;
+  }
 }
 
 /** The nearest measured folder at or above `path` whose scan listed files. */
@@ -133,6 +199,7 @@ function filesHtml(d) {
         <span class="cl-row-size">${text(bytes(f.bytes))}</span>
       </span>
       <button type="button" class="btn btn--ghost btn--sm cl-row-open" data-cl-open="${text(f.path)}" title="Show in File Explorer">Open folder</button>
+      ${deleteButton(f)}
     </li>`;
   }).join('');
   return `<p class="lv-help st-files-of">The biggest files in ${text(scan.path)}</p>
@@ -163,7 +230,7 @@ function render() {
   if (big.error) body += `<p class="cl-folder-error">${text(big.error)}</p>`;
   const d = big.data;
   if (!d && !big.scanning) {
-    body += `<p class="lv-help cl-folder-help">Pick a drive or type a folder to see what takes the most space. Orbit only measures here; it never deletes anything.</p>`;
+    body += `<p class="lv-help cl-folder-help">Pick a drive or type a folder to see what takes the most space. Delete moves an item to the Recycle Bin after you confirm.</p>`;
   }
   if (d) {
     const up = parentOf(d.path);
@@ -187,7 +254,7 @@ function render() {
         ${d.folders.map((f) => rowHtml(f, max)).join('')}
         ${d.filesHere ? `<li class="cl-row cl-row--files"><span class="cl-row-main"><span class="cl-row-name">${icon('i-file')}<span>Files in this folder</span></span>
           <span class="cl-row-bar" aria-hidden="true"><span style="width:${Math.max(0.5, (d.filesHereBytes / max) * 100).toFixed(1)}%"></span></span>
-          <span class="cl-row-size">${text(bytes(d.filesHereBytes))}</span><span class="cl-row-files">${text(plural(d.filesHere, 'file'))}</span></span><span class="cl-row-gap" aria-hidden="true"></span></li>` : ''}
+          <span class="cl-row-size">${text(bytes(d.filesHereBytes))}</span><span class="cl-row-files">${text(plural(d.filesHere, 'file'))}</span></span><span class="cl-row-gap" aria-hidden="true"></span><span class="st-del-gap" aria-hidden="true"></span></li>` : ''}
         ${!d.folders.length && !d.filesHere ? '<li class="cl-row cl-row--empty">This folder is empty.</li>' : ''}
       </ul>
       <div class="st-map">${mapHtml(d)}</div>
@@ -209,9 +276,8 @@ function render() {
       selected: (b) => {
         big.sel = b && b.kind === 'folder' ? b : null;
         const line = els.big.querySelector('[data-cl-tm-sel]');
-        const btn = els.big.querySelector('[data-cl-tm-open]');
         if (line) line.textContent = b ? b.title.replace(/\. Click to look inside\.$/, '') : 'Point at a box to see its name and size.';
-        if (btn) btn.disabled = !big.sel;
+        for (const btn of els.big.querySelectorAll('[data-cl-tm-open], [data-st-tm-del]')) btn.disabled = !big.sel;
       },
     });
     big.map.render(d);
@@ -225,6 +291,7 @@ function mapHtml(d) {
         <span class="cl-tm-sel" data-cl-tm-sel aria-live="polite">Point at a box to see its name and size.</span>
         <span class="lv-faint cl-tm-hint">Click to go in. Backspace or right-click goes up.</span>
         <button type="button" class="btn btn--ghost btn--sm" data-cl-tm-open disabled>Open in File Explorer</button>
+        <button type="button" class="btn btn--ghost btn--sm" data-st-tm-del disabled>Delete</button>
       </div>`;
 }
 
@@ -294,6 +361,15 @@ export function mount(paneEl) {
     }
     if (t.closest('[data-cl-tm-open]')) {
       if (big.sel?.path) openInExplorer(big.sel.path);
+      return;
+    }
+    const del = t.closest('[data-st-del]');
+    if (del) {
+      remove(del.dataset.stDel);
+      return;
+    }
+    if (t.closest('[data-st-tm-del]')) {
+      if (big.sel?.path) remove(big.sel.path);
       return;
     }
     const open = t.closest('[data-cl-open]');

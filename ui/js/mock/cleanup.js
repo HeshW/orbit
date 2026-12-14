@@ -127,7 +127,31 @@ function topFiles(base, names) {
   });
 }
 
+// ---- Storage delete (cleanup/recycle.rs): a few of its refusals, and what was "recycled"
+
+const recycled = new Set();
+const PROTECTED = /^c:\\(windows|program files( \(x86\))?|programdata)(\\|$)|^c:\\users(\\[^\\]+(\\appdata(\\(local|roaming|locallow))?)?)?$/i;
+
+function deleteTarget(path) {
+  if (/^[a-z]:\\?$/i.test(path)) throw 'Orbit never deletes a whole drive.';
+  if (PROTECTED.test(path)) throw "Windows or your apps need this, so Orbit won't delete it.";
+  if (recycled.has(path.toLowerCase())) throw 'That item is no longer there. Measure again.';
+  const isDir = !/\\file-\d+\.\w+$/.test(path);
+  const size = sizeOf(path);
+  return { path, isDir, bytes: size, files: isDir ? Math.round(size / (420 * 1024)) + 1 : 1 };
+}
+
 export default {
+  storage_delete_check({ path } = {}) {
+    return deleteTarget(path);
+  },
+
+  storage_recycle({ path } = {}) {
+    const t = deleteTarget(path);
+    recycled.add(path.toLowerCase());
+    return t;
+  },
+
   async cleanup_scan(_args, ctx) {
     begin('scan');
     try {

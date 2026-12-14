@@ -1557,6 +1557,34 @@ async function storageView(page, base, watch) {
     throw new Error('the Folders tab does not come back');
   });
 
+  // Delete: a protected folder is refused without a confirm; anything else asks first,
+  // naming the path and size, and leaves the list once confirmed.
+  await page.click(`${pane} .st-list [data-st-del="C:\\\\Windows"]`);
+  await page.locator('#toasts, .toast').filter({ hasText: "won't delete it" }).first().waitFor({ timeout: WAIT }).catch(() => {
+    throw new Error('deleting a protected folder does not say why it is refused');
+  });
+  if (await page.isVisible('#dialog')) throw new Error('a protected folder still asks to confirm');
+  await page.click(`${pane} [data-st-tab="files"]`);
+  const left = await page.locator(`${pane} .st-files .cl-row`).count();
+  await page.locator(`${pane} .st-files [data-st-del^="C:\\\\Games\\\\"]`).first().click();
+  await page.click('#dialog [data-act="ok"]');
+  await page.waitForFunction((n) => document.querySelectorAll('#view-storage .st-files .cl-row').length === n - 1, left, { timeout: WAIT }).catch(() => {
+    throw new Error('a deleted file stays in Largest files');
+  });
+  await page.click(`${pane} [data-st-tab="folders"]`);
+  const games = `${pane} .st-list [data-st-del="C:\\\\Games"]`;
+  await page.click(games);
+  await page.waitForSelector('#dialog [data-act="ok"]', { timeout: WAIT });
+  const asked = await page.locator('#dialog').innerText();
+  if (!/C:\\Games/.test(asked) || !/(MB|GB)/.test(asked)) throw new Error(`the delete confirm does not name the path and size: ${asked}`);
+  await page.click('#dialog [data-act="cancel"]');
+  if (!(await page.locator(games).count())) throw new Error('Cancel still deletes');
+  await page.click(games);
+  await page.click('#dialog [data-act="ok"]');
+  await page.waitForFunction(() => !document.querySelector('#view-storage [data-st-del="C:\\\\Games"], #view-storage .cl-tm-box[data-path="C:\\\\Games"]'), null, { timeout: WAIT }).catch(() => {
+    throw new Error('a deleted folder stays in the list or the map');
+  });
+
   await showView(page, 'optimize');
   await page.click('#view-optimize .op-tabs [data-tab="cleanup"]');
   await page.click('#op-pane-cleanup [data-cl-storage]');

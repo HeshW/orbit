@@ -35,11 +35,25 @@
 }
 
 .st-list .cl-row-main {
-  grid-template-columns: minmax(80px, 1fr) minmax(40px, 0.6fr) 76px;
+  grid-template-columns: minmax(80px, 1fr) minmax(0, 0.3fr) 64px;
+  gap: 8px;
+  padding-inline: 8px;
+}
+
+.st-list .cl-row-open,
+.st-list .cl-row-gap {
+  width: 92px;
 }
 
 .st-list .cl-row-files {
   display: none;
+}
+
+.st-del,
+.st-del-gap {
+  flex: none;
+  width: 64px;
+  justify-content: center;
 }
 
 .st-map {
