@@ -45,7 +45,8 @@ const VIEWS = [
   ['performance', 'Performance', 'i-chart', '02', 'cpu memory disk network gpu graphs'],
   ['history', 'History', 'i-history', '03', 'app history usage past days cpu time data'],
   ['startup', 'Startup', 'i-rocket', '04', 'boot autorun run keys scheduled tasks autoruns'],
-  ['users', 'Users', 'i-users', '05', 'sessions accounts sign out disconnect'],
+  ['storage', 'Storage', 'i-disk', '05', 'disk space drive folders biggest largest files size map treemap free up full'],
+  ['users', 'Users', 'i-users', '', 'sessions accounts sign out disconnect'],
   ['services', 'Services', 'i-services', '06', 'windows services'],
   ['network', 'Network', 'i-plug', '07', 'connections ports sockets tcp udp internet'],
   ['security', 'Security', 'i-radar', '08', 'scan signatures malware suspicious signed'],
@@ -100,7 +101,9 @@ const THEMES = [
 ];
 
 function gotoItems() {
-  return VIEWS.map(([view, label, ic, index, extra]) => ({
+  // A view whose sidebar item is hidden (Users on a one-person PC) is left out here too.
+  const shown = VIEWS.filter(([view]) => !document.querySelector(`#sidebar .nav-item[data-view="${view}"]`)?.hidden);
+  return shown.map(([view, label, ic, index, extra]) => ({
     group: 'Go to',
     label,
     search: `${label} go to ${extra}`,

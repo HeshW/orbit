@@ -237,3 +237,8 @@ html.reduce-motion .usr-toggle .icon {
     gap: 8px;
   }
 }
+
+/* The sidebar item is hidden while only one person is signed in. */
+.nav-item[data-view="users"][hidden] {
+  display: none;
+}

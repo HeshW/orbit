@@ -26,6 +26,7 @@
   <link rel="stylesheet" href="css/views/lists.css">
   <link rel="stylesheet" href="css/views/history.css">
   <link rel="stylesheet" href="css/views/users.css">
+  <link rel="stylesheet" href="css/views/storage.css">
   <link rel="stylesheet" href="css/views/network.css">
   <link rel="stylesheet" href="css/views/netusage.css">
   <link rel="stylesheet" href="css/views/security.css">
@@ -271,7 +272,11 @@
         <svg class="icon" aria-hidden="true"><use href="#i-rocket"/></svg>
         <span class="nav-label">Startup</span>
       </button>
-      <button type="button" class="nav-item" data-view="users" title="Users (5)">
+      <button type="button" class="nav-item" data-view="storage" title="Storage (5)">
+        <svg class="icon" aria-hidden="true"><use href="#i-disk"/></svg>
+        <span class="nav-label">Storage</span>
+      </button>
+      <button type="button" class="nav-item" data-view="users" title="Users" hidden>
         <svg class="icon" aria-hidden="true"><use href="#i-users"/></svg>
         <span class="nav-label">Users</span>
       </button>
@@ -350,6 +355,7 @@
     <section id="view-performance" class="view" aria-label="Performance"></section>
     <section id="view-history" class="view" aria-label="History"></section>
     <section id="view-startup" class="view" aria-label="Startup"></section>
+    <section id="view-storage" class="view" aria-label="Storage"></section>
     <section id="view-users" class="view" aria-label="Users"></section>
     <section id="view-services" class="view" aria-label="Services"></section>
     <section id="view-network" class="view" aria-label="Network"></section>

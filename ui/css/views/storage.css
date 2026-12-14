@@ -1,0 +1,53 @@
+/* Orbit / storage.css: Storage view layout (st-). Rows, map and progress reuse the cl-
+   classes in optimize/cleanup.css. */
+
+.st-slow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.st-drive {
+  height: auto;
+  gap: 8px;
+  padding-block: 6px;
+}
+
+.st-drive-space {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.st-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.st-list {
+  display: block;
+  max-height: clamp(320px, 56vh, 520px);
+  overflow-y: auto;
+}
+
+.st-list .cl-row-main {
+  grid-template-columns: minmax(80px, 1fr) minmax(40px, 0.6fr) 76px;
+}
+
+.st-list .cl-row-files {
+  display: none;
+}
+
+.st-map {
+  min-width: 0;
+}
+
+@media (max-width: 1100px) {
+  .st-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

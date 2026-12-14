@@ -1,0 +1,276 @@
+// Storage: what fills a drive. Pick a drive or folder, see the folder list and the disk map
+// (optimize/treemap.js) side by side, drill down and open a folder in File Explorer.
+// Uses cleanup_folder_sizes; read only, there is no delete here.
+import { call, onEvent } from '../api.js';
+import { escapeHtml, bytes, time } from '../format.js';
+import { store } from '../store.js';
+import { toast, restartAsAdmin } from '../app.js';
+import { mountMap } from './optimize/treemap.js';
+
+let root = null;
+const els = {};
+const big = { drives: [], path: '', data: null, scanning: false, progress: null, error: null, seen: new Map(), map: null, sel: null };
+
+const icon = (id) => `<svg class="icon" aria-hidden="true"><use href="#${id}"/></svg>`;
+const text = (s) => escapeHtml(String(s ?? ''));
+const count = (n) => Number(n || 0).toLocaleString();
+const plural = (n, one, many = `${one}s`) => `${count(n)} ${n === 1 ? one : many}`;
+
+function errMsg(err) {
+  if (typeof err === 'string') return err;
+  if (err && typeof err.message === 'string') return err.message;
+  return 'Something went wrong.';
+}
+
+function progressHtml(p, verb, job) {
+  const what = p ? [p.label, p.files ? plural(p.files, 'file') : '', p.bytes ? bytes(p.bytes) : ''].filter(Boolean).join(' · ') : 'Starting';
+  const pct = p && p.steps ? Math.min(100, ((p.step - (p.done ? 0 : 0.5)) / p.steps) * 100) : 0;
+  return `<div class="cl-progress" role="status">
+      <div class="cl-progress-text"><span class="signal" aria-hidden="true"></span><span>${text(verb)} <span class="cl-progress-what">${text(what)}</span></span></div>
+      <div class="cl-progress-bar${p && p.steps ? '' : ' is-loose'}"><span style="width:${pct.toFixed(1)}%"></span></div>
+      <button type="button" class="btn btn--ghost btn--sm" data-cl-cancel="${job}">Cancel</button>
+    </div>`;
+}
+
+/* ---------- folders ---------- */
+
+async function loadDrives() {
+  try {
+    big.drives = await call('cleanup_drives');
+  } catch {
+    big.drives = [];
+  }
+  render();
+}
+
+async function openFolder(path, { fresh = false } = {}) {
+  if (big.scanning) return;
+  const key = path.toLowerCase();
+  if (!fresh && big.seen.has(key)) {
+    big.path = path;
+    big.data = big.seen.get(key);
+    big.error = null;
+    render();
+    return;
+  }
+  big.scanning = true;
+  big.progress = null;
+  big.error = null;
+  big.path = path;
+  render();
+  try {
+    const d = await call('cleanup_folder_sizes', { path, fresh });
+    if (d.cancelled) {
+      big.error = 'Scan cancelled.';
+    } else {
+      big.data = d;
+      big.path = d.path;
+      big.seen.set(d.path.toLowerCase(), d);
+    }
+  } catch (err) {
+    big.error = errMsg(err);
+  } finally {
+    big.scanning = false;
+  }
+  render();
+}
+
+function parentOf(path) {
+  const p = path.replace(/\\+$/, '');
+  const i = p.lastIndexOf('\\');
+  if (i < 0) return null;
+  const up = p.slice(0, i);
+  return /^[a-z]:$/i.test(up) ? `${up}\\` : up || null;
+}
+
+function crumbsHtml(path) {
+  const parts = path.replace(/\\+$/, '').split('\\').filter(Boolean);
+  let acc = '';
+  return parts.map((name, i) => {
+    acc = i === 0 ? `${name}\\` : `${acc.replace(/\\$/, '')}\\${name}`;
+    const last = i === parts.length - 1;
+    return last
+      ? `<span class="cl-crumb is-here" aria-current="location">${text(name)}</span>`
+      : `<button type="button" class="cl-crumb" data-cl-go="${text(acc)}">${text(name)}</button><span class="cl-crumb-sep" aria-hidden="true">${icon('i-chevron')}</span>`;
+  }).join('');
+}
+
+function rowHtml(f, max) {
+  const pct = max ? Math.max(0.5, (f.bytes / max) * 100) : 0;
+  return `<li class="cl-row">
+      <button type="button" class="cl-row-main" data-cl-go="${text(f.path)}" title="Show what is inside ${text(f.name)}">
+        <span class="cl-row-name">${icon('i-folder')}<span>${text(f.name)}</span></span>
+        <span class="cl-row-bar" aria-hidden="true"><span style="width:${pct.toFixed(1)}%"></span></span>
+        <span class="cl-row-size">${text(bytes(f.bytes))}</span>
+        <span class="cl-row-files">${text(plural(f.files, 'file'))}</span>
+      </button>
+      <button type="button" class="btn btn--ghost btn--sm cl-row-open" data-cl-open="${text(f.path)}" title="Open in File Explorer">Open folder</button>
+    </li>`;
+}
+
+function render() {
+  if (!root) return;
+  const drives = big.drives.map((d) => {
+    const on = big.path && big.path.toLowerCase().startsWith(d.mount.toLowerCase());
+    const letter = d.mount.replace(/\\$/, '');
+    return `<button type="button" class="chip cl-drive st-drive" data-cl-go="${text(d.mount)}" aria-pressed="${on ? 'true' : 'false'}"${big.scanning ? ' disabled' : ''}
+      title="${text(`${bytes(d.available)} free of ${bytes(d.total)}`)}">${icon('i-disk')}<span class="st-drive-name">${text(letter)}${d.name ? ` <span class="lv-faint">${text(d.name)}</span>` : ''}</span>
+      <span class="st-drive-space">${text(bytes(d.total - d.available))} used · ${text(bytes(d.available))} free</span></button>`;
+  }).join('');
+  els.drives.innerHTML = drives;
+  els.slow.hidden = !!store.staticInfo?.isAdmin;
+  els.pathBtn.disabled = big.scanning;
+
+  let body = '';
+  if (big.scanning) body += progressHtml(big.progress && { ...big.progress, steps: 0 }, `Measuring ${big.path}`, 'folders');
+  if (big.error) body += `<p class="cl-folder-error">${text(big.error)}</p>`;
+  const d = big.data;
+  if (!d && !big.scanning) {
+    body += `<p class="lv-help cl-folder-help">Pick a drive or type a folder to see what takes the most space. Orbit only measures here; it never deletes anything.</p>`;
+  }
+  if (d) {
+    const up = parentOf(d.path);
+    const max = Math.max(d.filesHereBytes, ...d.folders.map((f) => f.bytes), 1);
+    const notes = [];
+    if (d.unreadable) notes.push(`${plural(d.unreadable, 'folder')} could not be read${d.isAdmin ? '' : ' (restart as administrator to include them)'}.`);
+    if (d.links) notes.push(`${plural(d.links, 'link')} not followed.`);
+    if (d.otherCount) notes.push(`${plural(d.otherCount, 'smaller folder')} (${bytes(d.otherBytes)}) not listed.`);
+    body += `<div class="cl-folder-head">
+        <button type="button" class="icon-btn" data-cl-go="${text(up || '')}" aria-label="Up one folder" title="Up one folder"${up && !big.scanning ? '' : ' disabled'}>${icon('i-arrow-up')}</button>
+        <nav class="cl-crumbs" aria-label="Folder">${crumbsHtml(d.path)}</nav>
+        <span class="cl-folder-total">${text(bytes(d.bytes))} <span class="lv-faint">${text(plural(d.files, 'file'))}</span></span>
+        <button type="button" class="btn btn--ghost btn--sm" data-cl-open="${text(d.path)}" title="Open in File Explorer">Open in Explorer</button>
+        <button type="button" class="icon-btn" data-cl-refresh-folder aria-label="Measure again" title="Measure again${d.cached ? ' (these sizes came from the scan of a parent folder)' : ''}"${big.scanning ? ' disabled' : ''}>${icon('i-refresh')}</button>
+      </div>
+      <div class="st-split">
+      <ul class="cl-rows st-list" aria-label="Folders by size">
+        ${d.folders.map((f) => rowHtml(f, max)).join('')}
+        ${d.filesHere ? `<li class="cl-row cl-row--files"><span class="cl-row-main"><span class="cl-row-name">${icon('i-file')}<span>Files in this folder</span></span>
+          <span class="cl-row-bar" aria-hidden="true"><span style="width:${Math.max(0.5, (d.filesHereBytes / max) * 100).toFixed(1)}%"></span></span>
+          <span class="cl-row-size">${text(bytes(d.filesHereBytes))}</span><span class="cl-row-files">${text(plural(d.filesHere, 'file'))}</span></span><span class="cl-row-gap" aria-hidden="true"></span></li>` : ''}
+        ${!d.folders.length && !d.filesHere ? '<li class="cl-row cl-row--empty">This folder is empty.</li>' : ''}
+      </ul>
+      <div class="st-map">${mapHtml(d)}</div>
+      </div>
+      ${notes.length ? `<p class="lv-help cl-folder-note">${text(notes.join(' '))}</p>` : ''}
+      <p class="micro cl-folder-when">Measured ${text(time(d.scannedAt))}. ${d.method === 'mft' ? 'Sizes are space used on disk.' : 'Sizes are file sizes.'}</p>`;
+  }
+  big.map?.destroy();
+  big.map = null;
+  els.big.innerHTML = body;
+  const tm = els.big.querySelector('[data-cl-tm]');
+  if (tm && d) {
+    const up = parentOf(d.path);
+    big.sel = null;
+    big.map = mountMap(tm, {
+      drill: (p) => openFolder(p),
+      up: () => { if (up && !big.scanning) openFolder(up); },
+      open: openInExplorer,
+      selected: (b) => {
+        big.sel = b && b.kind === 'folder' ? b : null;
+        const line = els.big.querySelector('[data-cl-tm-sel]');
+        const btn = els.big.querySelector('[data-cl-tm-open]');
+        if (line) line.textContent = b ? b.title.replace(/\. Click to look inside\.$/, '') : 'Point at a box to see its name and size.';
+        if (btn) btn.disabled = !big.sel;
+      },
+    });
+    big.map.render(d);
+  }
+}
+
+function mapHtml(d) {
+  if (!d.folders.length && !d.filesHere) return '<p class="cl-row--empty cl-tm-empty">This folder is empty.</p>';
+  return `<div class="cl-tm" data-cl-tm role="group" aria-label="Disk map of ${text(d.path)}. Arrow keys move between boxes, Enter goes in, Backspace goes up, O opens in File Explorer."></div>
+      <div class="cl-tm-bar">
+        <span class="cl-tm-sel" data-cl-tm-sel aria-live="polite">Point at a box to see its name and size.</span>
+        <span class="lv-faint cl-tm-hint">Click to go in. Backspace or right-click goes up.</span>
+        <button type="button" class="btn btn--ghost btn--sm" data-cl-tm-open disabled>Open in File Explorer</button>
+      </div>`;
+}
+
+async function openInExplorer(path) {
+  try {
+    await call('open_location', { path });
+  } catch (err) {
+    toast(errMsg(err), 'error');
+  }
+}
+
+/* ---------- mount ---------- */
+
+function onProgress(p) {
+  if (!p || p.job !== 'folders' || !big.scanning) return;
+  big.progress = p;
+  const el = els.big.querySelector('.cl-progress-what');
+  if (el) el.textContent = [p.label, p.files ? plural(p.files, 'file') : '', p.bytes ? bytes(p.bytes) : ''].filter(Boolean).join(' · ');
+}
+
+export function mount(paneEl) {
+  root = paneEl;
+  root.innerHTML = `
+    <header class="view-head">
+      <div>
+        <p class="micro">Storage</p>
+        <h1 class="view-title">Your drives. <em>What fills them.</em></h1>
+      </div>
+    </header>
+    <section class="panel cl-panel" aria-label="Folder sizes">
+      <p class="lv-help st-slow" data-st-slow hidden>Without administrator rights, measuring a drive is slower.
+        <button type="button" class="btn btn--ghost btn--sm" data-st-admin>${icon('i-shield')}Restart as administrator</button></p>
+      <div class="cl-pick">
+        <div class="cl-drives" data-cl-drives></div>
+        <form class="cl-path" data-cl-path>
+          <input type="text" class="input cl-path-input" data-cl-path-input placeholder="Or type a folder, like C:\\Users" aria-label="Folder to measure" spellcheck="false" autocomplete="off">
+          <button type="submit" class="btn btn--ghost btn--sm" data-cl-path-btn>Measure</button>
+        </form>
+      </div>
+      <div data-cl-big></div>
+    </section>`;
+  els.big = root.querySelector('[data-cl-big]');
+  els.drives = root.querySelector('[data-cl-drives]');
+  els.pathInput = root.querySelector('[data-cl-path-input]');
+  els.pathBtn = root.querySelector('[data-cl-path-btn]');
+  els.slow = root.querySelector('[data-st-slow]');
+
+  onEvent('orbit://cleanup-progress', onProgress);
+
+  root.addEventListener('click', (ev) => {
+    const t = ev.target;
+    const cancel = t.closest('[data-cl-cancel]');
+    if (cancel) {
+      cancel.disabled = true;
+      call('cleanup_cancel', { job: cancel.dataset.clCancel }).catch(() => {});
+      return;
+    }
+    const go = t.closest('[data-cl-go]');
+    if (go && go.dataset.clGo && !go.disabled) {
+      openFolder(go.dataset.clGo);
+      return;
+    }
+    if (t.closest('[data-cl-tm-open]')) {
+      if (big.sel?.path) openInExplorer(big.sel.path);
+      return;
+    }
+    const open = t.closest('[data-cl-open]');
+    if (open) {
+      openInExplorer(open.dataset.clOpen);
+      return;
+    }
+    if (t.closest('[data-st-admin]')) restartAsAdmin().then(render);
+    else if (t.closest('[data-cl-refresh-folder]') && big.data) openFolder(big.data.path, { fresh: true });
+  });
+  root.querySelector('[data-cl-path]').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const v = els.pathInput.value.trim();
+    if (v) openFolder(v, { fresh: true });
+  });
+
+  render();
+}
+
+export function onShow() {
+  if (!big.drives.length) loadDrives();
+  else render();
+}
+
+export function onHide() {}

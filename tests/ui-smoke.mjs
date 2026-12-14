@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const ROOT = resolve(fileURLToPath(new URL('../ui/', import.meta.url)));
-const VIEWS = ['processes', 'performance', 'history', 'startup', 'users', 'services', 'network', 'security', 'optimize', 'rig', 'apps', 'settings'];
+const VIEWS = ['processes', 'performance', 'history', 'startup', 'storage', 'users', 'services', 'network', 'security', 'optimize', 'rig', 'apps', 'settings'];
 const OPTIMIZE_TABS = ['health', 'cleanup', 'boost', 'rules', 'drivers', 'debloat'];
 const THEMES = ['night', 'void', 'signal', 'daylight'];
 const TYPES = {
@@ -1515,35 +1515,58 @@ async function devLeftovers(page) {
   });
 }
 
-// Biggest folders > Map: measure C:\, switch to Map, boxes render, a click drills in, Backspace
-// goes back up, "Other folders" is not clickable, the choice is kept after List and back.
-async function diskMap(page) {
-  await showView(page, 'optimize');
-  await page.click('#view-optimize .op-tabs [data-tab="cleanup"]');
-  const pane = '#op-pane-cleanup';
+// Storage: key 5 opens it, the unelevated note offers admin, measuring C:\ shows the list and
+// the map together, a box click drills in, Backspace goes up, the palette finds it, Cleanup
+// only links to it, and Users stays hidden unless 2+ people are signed in.
+async function storageView(page, base, watch) {
+  await showView(page, 'processes');
+  await page.keyboard.press('5');
+  const pane = '#view-storage';
+  await page.waitForSelector(`${pane}.is-active`, { timeout: WAIT });
+  await page.waitForSelector(`${pane} [data-st-slow]:not([hidden]) [data-st-admin]`, { timeout: WAIT }).catch(() => {
+    throw new Error('Storage does not offer Restart as administrator');
+  });
+  await page.waitForSelector(`${pane} .st-drive`, { timeout: WAIT });
+  if (!/used · .+ free/.test(await page.locator(`${pane} .st-drive`).first().innerText())) throw new Error('a drive button shows no used / free');
   await page.click(`${pane} [data-cl-go="C:\\\\"]`);
-  await page.waitForSelector(`${pane} [data-cl-view="map"]`, { timeout: WAIT });
-  await page.click(`${pane} [data-cl-view="map"]`);
   await page.waitForSelector(`${pane} .cl-tm-box`, { timeout: WAIT });
+  if (!(await page.locator(`${pane} .st-list .cl-row`).count())) throw new Error('no folder list next to the map');
   const n = await page.locator(`${pane} .cl-tm-box`).count();
   if (n < 3) throw new Error(`disk map shows ${n} boxes`);
-  const sized = await page.evaluate(() => [...document.querySelectorAll('#op-pane-cleanup .cl-tm-box')].every((b) => b.offsetWidth > 0 && b.offsetHeight > 0 && !!b.title));
+  const sized = await page.evaluate(() => [...document.querySelectorAll('#view-storage .cl-tm-box')].every((b) => b.offsetWidth > 0 && b.offsetHeight > 0 && !!b.title));
   if (!sized) throw new Error('a disk map box has no size or tooltip');
   const first = page.locator(`${pane} .cl-tm-box--folder`).first();
   const name = await first.getAttribute('data-name');
   await first.click();
-  await page.waitForFunction((nm) => document.querySelector('#op-pane-cleanup .cl-crumb.is-here')?.textContent === nm && document.querySelector('#op-pane-cleanup .cl-tm-box'), name, { timeout: WAIT }).catch(() => {
+  await page.waitForFunction((nm) => document.querySelector('#view-storage .cl-crumb.is-here')?.textContent === nm && document.querySelector('#view-storage .cl-tm-box'), name, { timeout: WAIT }).catch(() => {
     throw new Error('clicking a disk map box does not open that folder');
   });
   await page.locator(`${pane} .cl-tm-box`).first().focus();
   await page.keyboard.press('Backspace');
-  await page.waitForFunction(() => document.querySelector('#op-pane-cleanup .cl-crumb.is-here')?.textContent === 'C:', null, { timeout: WAIT }).catch(() => {
+  await page.waitForFunction(() => document.querySelector('#view-storage .cl-crumb.is-here')?.textContent === 'C:', null, { timeout: WAIT }).catch(() => {
     throw new Error('Backspace does not go up one folder in the disk map');
   });
-  await page.click(`${pane} [data-cl-view="list"]`);
-  await page.waitForSelector(`${pane} .cl-rows`, { timeout: WAIT });
-  await page.click(`${pane} [data-cl-view="map"]`);
-  await page.waitForSelector(`${pane} .cl-tm-box`, { timeout: WAIT });
+
+  await showView(page, 'optimize');
+  await page.click('#view-optimize .op-tabs [data-tab="cleanup"]');
+  await page.click('#op-pane-cleanup [data-cl-storage]');
+  await page.waitForSelector(`${pane}.is-active`, { timeout: WAIT });
+  await page.keyboard.press('Control+K');
+  await page.fill('#palette .palette-input', 'storage');
+  await page.locator('#palette .palette-item', { hasText: 'Storage' }).first().waitFor({ timeout: WAIT });
+  await page.keyboard.press('Escape');
+
+  // One person signed in: no Users item in the sidebar or the palette.
+  const solo = await page.context().newPage();
+  watch(solo);
+  await solo.goto(`${base}?nousers`, { waitUntil: 'load' });
+  await solo.waitForSelector('#sidebar .nav-item.is-active', { timeout: WAIT });
+  if (await solo.isVisible('#sidebar .nav-item[data-view="users"]')) throw new Error('Users shows with nobody else signed in');
+  await solo.keyboard.press('Control+K');
+  await solo.fill('#palette .palette-input', 'users');
+  await solo.waitForTimeout(300);
+  if (await solo.locator('#palette .palette-item', { hasText: /^(Signed-in users|Users)/ }).count()) throw new Error('the palette offers Users on a one-person PC');
+  await solo.close();
 }
 
 // Processes: right-click an app group (mock chrome.exe), Set priority > Below normal sets
@@ -1734,7 +1757,7 @@ try {
   await check('watchlist restart', () => watchRestart(page));
   await check('svchost services', () => svchostServices(page));
   await check('developer leftovers', () => devLeftovers(page));
-  await check('disk map', () => diskMap(page));
+  await check('storage', () => storageView(page, base, watch));
   await check('rules', () => rules(page));
   await check('rules 11b', () => rulesMore(page, base, watch));
   await check('suggestions hide', () => suggestionsHide(page, base));

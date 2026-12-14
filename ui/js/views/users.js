@@ -14,6 +14,7 @@ import { toast, navigate, confirmDialog, formDialog, showMenu, restartAsAdmin } 
 import { registerCommands } from '../palette.js';
 
 const REFRESH_MS = 5000;
+const PRESENCE_MS = 30000; // how often the hidden view checks who is signed in
 const TOP_N = 8;
 const MAX_MESSAGE = 1000;
 const MEM_TITLE = "Sum of the working sets of the session's processes. Shared memory counts once per process.";
@@ -118,6 +119,7 @@ async function refresh() {
     sessions = Array.isArray(res) ? res : [];
     loaded = true;
     loadError = null;
+    syncNav();
     errorToasted = false;
     if (!expandedInit) {
       // Start with your own session open, as a first look at what it runs.
@@ -606,7 +608,18 @@ function paletteQuery() {
   return el ? el.value.trim() : '';
 }
 
+// The sidebar item and the palette entries only appear when 2+ people are signed in.
+function othersSignedIn() {
+  return new Set(sessions.map((s) => `${s.domain}\\${s.userName}`.toLowerCase())).size > 1;
+}
+
+function syncNav() {
+  const item = document.querySelector('#sidebar .nav-item[data-view="users"]');
+  if (item) item.hidden = !othersSignedIn();
+}
+
 function paletteItems() {
+  if (!othersSignedIn()) return [];
   const items = [{
     label: 'Signed-in users',
     search: 'users sessions signed in accounts who is logged on',
@@ -749,6 +762,9 @@ export function mount(rootEl) {
   if (!unregister) unregister = registerCommands(paletteItems);
   // One quiet read at boot so the palette can name the users before the view is opened.
   refresh().catch(() => {});
+  setInterval(() => {
+    if (!visible && !document.hidden) refresh().catch(() => {});
+  }, PRESENCE_MS);
   render();
 }
 
