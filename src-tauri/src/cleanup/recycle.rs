@@ -36,7 +36,7 @@ use windows::Win32::System::Registry::{
 use windows::Win32::UI::Shell::{
     FOLDERID_Desktop, FOLDERID_Documents, FOLDERID_Downloads, FOLDERID_LocalAppData,
     FOLDERID_LocalAppDataLow, FOLDERID_Profile, FOLDERID_ProgramData, FOLDERID_ProgramFiles,
-    FOLDERID_ProgramFilesX86, FOLDERID_RoamingAppData, FOLDERID_UserProfiles, FileOperation,
+    FOLDERID_ProgramFilesX86, FOLDERID_RoamingAppData, FOLDERID_UserProfiles, FileOperation, FOLDERID_Music, FOLDERID_Pictures, FOLDERID_Videos,
     IFileOperation, IFileOperationProgressSink, IFileOperationProgressSink_Impl, IShellItem,
     SHCreateItemFromParsingName, SHQueryRecycleBinW, FOFX_ADDUNDORECORD, FOFX_EARLYFAILURE,
     FOFX_RECYCLEONDELETE, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT, FOF_WANTNUKEWARNING,
@@ -117,6 +117,27 @@ pub struct Protected {
     pub exact: Vec<(Vec<String>, &'static str)>,
     /// The folders profiles live in (C:\Users).
     pub users: Vec<Vec<String>>,
+    /// Each profile folder, wherever it is.
+    pub profiles: Vec<Vec<String>>,
+}
+
+/// The folders in a profile that Windows and other apps expect to exist. Their
+/// contents may be deleted; the folder itself may not.
+const PROFILE_FOLDERS: [&str; 13] = [
+    "Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos", "OneDrive",
+    "AppData", r"AppData\Local", r"AppData\Roaming", r"AppData\LocalLow",
+    r"AppData\Local\Microsoft", r"AppData\Local\Microsoft\Windows",
+];
+
+/// The account's registry, seen from its profile folder. Losing it signs the
+/// account in to an empty temporary profile.
+fn is_registry_file(rest: &[String]) -> bool {
+    let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
+    match rest.as_slice() {
+        [n] => n.starts_with("ntuser"),
+        ["appdata", "local", "microsoft", "windows", n] => n.starts_with("usrclass"),
+        _ => false,
+    }
 }
 
 /// `a` equals `b` or contains it.
@@ -144,12 +165,13 @@ impl Protected {
         self.exact.extend(forms(p).into_iter().map(|f| (f, why)));
     }
 
-    /// A profile folder and the AppData folders in it.
+    /// A profile folder and the folders in it that stay.
     fn profile(&mut self, p: &Path) {
         self.exact(p, PROTECTED);
-        for sub in ["AppData", r"AppData\Local", r"AppData\Roaming", r"AppData\LocalLow"] {
+        for sub in PROFILE_FOLDERS {
             self.exact(&p.join(sub), PROTECTED);
         }
+        self.profiles.extend(forms(p));
     }
 
     /// Why `target` (path_parts) may not be deleted.
@@ -171,14 +193,18 @@ impl Protected {
                 return Some(why);
             }
         }
+        if self.profiles.iter().any(|p| holds(p, target) && is_registry_file(&target[p.len()..])) {
+            return Some(PROTECTED);
+        }
         for u in &self.users {
             if holds(target, u) {
                 return Some(PROTECTED);
             }
-            if holds(u, target) {
-                // <users>\<name>[\appdata[\local|roaming|locallow]], for any name.
-                let rest: Vec<&str> = target[u.len()..].iter().map(String::as_str).collect();
-                if matches!(rest.as_slice(), [_] | [_, "appdata"] | [_, "appdata", "local" | "roaming" | "locallow"]) {
+            if holds(u, target) && target.len() > u.len() {
+                // The same rules for any name under <users>, listed or not.
+                let inside = &target[u.len() + 1..];
+                let kept = inside.join("\\");
+                if inside.is_empty() || PROFILE_FOLDERS.iter().any(|f| f.to_lowercase() == kept) || is_registry_file(inside) {
                     return Some(PROTECTED);
                 }
             }
@@ -204,8 +230,11 @@ impl Protected {
         for p in listed_profiles() {
             out.profile(&p);
         }
-        // Where this user's AppData really is, if it was moved.
-        for id in [&FOLDERID_LocalAppData, &FOLDERID_RoamingAppData, &FOLDERID_LocalAppDataLow] {
+        // Where this user's folders really are, if they were moved.
+        for id in [
+            &FOLDERID_LocalAppData, &FOLDERID_RoamingAppData, &FOLDERID_LocalAppDataLow, &FOLDERID_Desktop,
+            &FOLDERID_Documents, &FOLDERID_Downloads, &FOLDERID_Pictures, &FOLDERID_Music, &FOLDERID_Videos,
+        ] {
             if let Some(p) = known_folder(id) {
                 out.exact(&p, PROTECTED);
             }
@@ -560,8 +589,9 @@ fn shell_recycle(path: &str, seen: Arc<Seen>) -> windows::core::Result<bool> {
 
 /// Checks everything again, then moves the item to the Recycle Bin.
 pub fn recycle(input: &str, protected: &Protected) -> Result<DeleteTarget, String> {
+    // Pinned before the checks, so nothing on the way can be swapped between them and the move.
+    let _parents = pin_parents(&plain_path(input)?)?;
     let target = check(input, protected)?;
-    let _parents = pin_parents(&target.path)?;
     let seen = Arc::new(Seen::default());
     let (path, for_thread) = (target.path.clone(), seen.clone());
     // IFileOperation wants a single-threaded apartment of its own.

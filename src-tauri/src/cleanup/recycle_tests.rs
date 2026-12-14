@@ -90,6 +90,13 @@ fn protected_places_are_refused() {
     ] {
         assert_eq!(p.refusal(&parts(&ok)), None, "{ok}");
     }
+    // The known folders and the registry, for this account and any other.
+    for who in [profile.clone(), format!(r"{users}\someone-else")] {
+        for kept in ["Documents", "downloads", r"AppData\Local\Microsoft", "NTUSER.DAT", "ntuser.dat.LOG1", r"AppData\Local\Microsoft\Windows\UsrClass.dat"] {
+            assert!(p.refusal(&parts(&format!(r"{who}\{kept}"))).is_some(), "{who} {kept}");
+        }
+        assert_eq!(p.refusal(&parts(&format!(r"{who}\Documents\old.zip"))), None);
+    }
     // The whole check, on the real folders: refused before anything is measured.
     for r in [&windows, &program_files, &program_data, &users, &profile] {
         assert!(check(r, &p).is_err(), "{r}");
