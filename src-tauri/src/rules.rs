@@ -250,11 +250,6 @@ pub struct ImportReport {
 // Which names a rule may never target
 // ---------------------------------------------------------------------------
 
-const WINDOWS_NAMES: &[&str] = &[
-    "csrss.exe", "wininit.exe", "smss.exe", "lsass.exe", "lsaiso.exe", "services.exe",
-    "winlogon.exe", "svchost.exe", "dwm.exe", "fontdrvhost.exe", "system",
-    "system idle process", "registry", "secure system", "memory compression",
-];
 const DEFENDER_NAMES: &[&str] = &[
     "msmpeng.exe", "nissrv.exe", "mpdefendercoreservice.exe", "mpcmdrun.exe", "mssense.exe",
     "sensecncproxy.exe", "securityhealthservice.exe", "securityhealthsystray.exe", "sechealthui.exe",
@@ -314,7 +309,7 @@ pub fn refusal(value: &str) -> Option<&'static str> {
     if name == "orbit.exe" {
         return Some(WHY_ORBIT);
     }
-    if WINDOWS_NAMES.contains(&name.as_str()) {
+    if crate::winnames::is_in(crate::winnames::RULE_PROTECTED, &name) {
         return Some(WHY_WINDOWS);
     }
     if DEFENDER_NAMES.contains(&name.as_str()) {

@@ -39,25 +39,6 @@ const FIRST_SAMPLE_TIMEOUT: Duration = Duration::from_secs(5);
 /// paused or slower than this (see `rules::light_tick`).
 const RULES_TICK: Duration = Duration::from_secs(1);
 
-/// Core Windows processes that may not live under %SystemRoot% or whose path
-/// is unreadable without elevation. Lowercase.
-const CORE_NAMES: &[&str] = &[
-    "system",
-    "system idle process",
-    "registry",
-    "smss.exe",
-    "csrss.exe",
-    "wininit.exe",
-    "services.exe",
-    "lsass.exe",
-    "svchost.exe",
-    "winlogon.exe",
-    "dwm.exe",
-    "fontdrvhost.exe",
-    "memory compression",
-    "secure system",
-];
-
 // ---------------------------------------------------------------------------
 // Shared state
 // ---------------------------------------------------------------------------
@@ -880,7 +861,7 @@ fn classify(
         return ProcessKind::Windows;
     }
     let lower_name = name.to_lowercase();
-    if CORE_NAMES.contains(&lower_name.as_str()) {
+    if crate::winnames::is_in(crate::winnames::CORE, &lower_name) {
         return ProcessKind::Windows;
     }
     if let Some(exe) = exe {

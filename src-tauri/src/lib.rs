@@ -30,6 +30,7 @@ pub mod tools;
 pub mod updates;
 pub mod users;
 pub mod winenum;
+pub mod winnames;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
