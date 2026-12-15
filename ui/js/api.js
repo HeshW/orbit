@@ -4,6 +4,7 @@
 // added in v0.4 are answered by the feature mocks in js/mock/ (docs/archive/V04-CONTRACT.md).
 
 import * as mockRegistry from './mock/index.js';
+import { CORE, CRITICAL, DESKTOP, isIn } from './winnames.js';
 
 const T = typeof window !== 'undefined' ? window.__TAURI__ : undefined;
 
@@ -152,10 +153,6 @@ const mock = (() => {
     return p;
   }
 
-  const CORE_NAMES = new Set([
-    'system', 'registry', 'smss.exe', 'csrss.exe', 'wininit.exe', 'services.exe', 'lsass.exe',
-    'svchost.exe', 'winlogon.exe', 'dwm.exe', 'fontdrvhost.exe', 'memory compression', 'secure system',
-  ]);
   const PROTECTED = new Set([
     'system', 'registry', 'smss.exe', 'csrss.exe', 'wininit.exe', 'services.exe', 'lsass.exe',
     'memory compression', 'msmpeng.exe', 'nissrv.exe', 'sgrmbroker.exe',
@@ -164,7 +161,7 @@ const mock = (() => {
   function kindOf(p) {
     if (p.windowTitle) return 'app';
     const n = p.name.toLowerCase();
-    if (p.pid === 0 || p.pid === 4 || CORE_NAMES.has(n)) return 'windows';
+    if (p.pid === 0 || p.pid === 4 || isIn(CORE, n)) return 'windows';
     if (p.exe && p.exe.toLowerCase().startsWith('c:\\windows\\')) return 'windows';
     return 'background';
   }
@@ -725,15 +722,8 @@ const mock = (() => {
     if (Number.isFinite(t) && t > 0 && Math.abs(t - p.startTime) > 1) throw 'That process has exited.';
   }
 
-  // As in Rust (WINDOWS_CRITICAL, DESKTOP_CRITICAL): ending or suspending these takes Windows down.
+  // As in Rust (`winnames`): ending or suspending these takes Windows down.
   const WINDOWS_NEEDS_IT = 'Windows needs this process. Ending it would crash the PC.';
-  const CRITICAL = new Set([
-    'system', 'registry', 'smss.exe', 'csrss.exe', 'wininit.exe', 'services.exe', 'lsass.exe',
-    'winlogon.exe', 'memory compression', 'secure system',
-  ]);
-  const DESKTOP = new Set([
-    'dwm.exe', 'winlogon.exe', 'csrss.exe', 'wininit.exe', 'smss.exe', 'services.exe', 'lsass.exe', 'fontdrvhost.exe',
-  ]);
 
   // verb: 'end' (End task, End tree) or 'suspend'; other actions pass none.
   function guard(p, verb) {
@@ -741,9 +731,9 @@ const mock = (() => {
     if (verb && p.pid === 4) throw WINDOWS_NEEDS_IT;
     if (p.pid === state.ownPid) throw "Orbit can't do that to itself.";
     const n = p.name.toLowerCase();
-    if (verb === 'end' && CRITICAL.has(n)) throw WINDOWS_NEEDS_IT;
-    if (verb === 'suspend' && DESKTOP.has(n)) throw `${p.name} is needed to draw or run the desktop; suspending it would freeze Windows with no way to resume it.`;
-    if (verb === 'suspend' && CRITICAL.has(n)) throw `${p.name} is a critical Windows process; suspending it would freeze Windows with no way to resume it.`;
+    if (verb === 'end' && isIn(CRITICAL, n)) throw WINDOWS_NEEDS_IT;
+    if (verb === 'suspend' && isIn(DESKTOP, n)) throw `${p.name} is needed to draw or run the desktop; suspending it would freeze Windows with no way to resume it.`;
+    if (verb === 'suspend' && isIn(CRITICAL, n)) throw `${p.name} is a critical Windows process; suspending it would freeze Windows with no way to resume it.`;
     if (PROTECTED.has(n)) throw PROTECTED_MSG;
     if (!state.isAdmin && p.user !== 'Hesh') throw DENIED;
   }
