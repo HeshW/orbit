@@ -89,7 +89,7 @@ each kind at a time ("A scan is already running."). They send `orbit://cleanup-p
 at the end. `cleanup_cancel(job)` stops at the next file. For clean, what was already
 deleted stays deleted, and the result has `cancelled: true`.
 
-Biggest folders: sizes are the files' logical sizes. Cloud-only placeholders (recall or
+Biggest folders (now in the Storage view): sizes are the files' logical sizes. Cloud-only placeholders (recall or
 offline attributes) count as 0. Directory links are not followed. Folders that can't be read
 are counted and shown. The top 40 subfolders are listed and the rest are summed. A scan
 keeps every folder up to 2 levels below the scanned one for 10 minutes, so drilling down
@@ -115,7 +115,7 @@ breadcrumbs. "Measure again" passes `fresh: true`. "Open folder" calls the exist
 - `$env:ORBIT_BROWSER="msedge"; npm run test:ui` checks that Cleanup lists categories in
   every theme.
 - Mock (serve `ui/`): Edge is "open", Brave is missing, admin categories are locked until
-  "Run as admin". Clean frees space with some files skipped. Biggest folders has a made-up
+  "Run as admin". Clean frees space with some files skipped. the Storage view has a made-up
   tree on C: and D:.
 
 Measured on the dev PC (unelevated, read-only live scan, 1.5 s): user temp 2.6 GB / 13,202

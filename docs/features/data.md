@@ -61,5 +61,5 @@ including the dev PC); `?nogpu` already empties `gpuEngines`.
   fallback stays as a safety net).
 - Hot-plugging a disk while Orbit runs. PDH wildcard counters normally pick up new
   instances at the next collect; a new disk's first value is skipped (no baseline yet).
-- Per-app network values: the network feature isn't built yet, so the rows stay null and
-  `perApp.reason` reads "Per-app network is not built yet.".
+- Per-app network values: shipped in 0.4.0 (admin only, see `network.md`); without admin the
+  rows stay null and `perApp.reason` says it needs administrator rights.

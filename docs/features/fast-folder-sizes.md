@@ -1,6 +1,6 @@
 # Feature: fast folder sizes from the NTFS file table (v1.3, 15a)
 
-Biggest folders (Optimize > Cleanup) reads the drive's master file table (MFT) in one pass
+Biggest folders (the Storage view since 1.8; before that Optimize > Cleanup) reads the drive's master file table (MFT) in one pass
 instead of opening every folder, when Orbit runs as administrator and the folder is on a local
 NTFS drive letter. Otherwise, or on any error, it uses the folder walk as before. The result has
 the same shape either way; `method` says which ran (see `docs/CONTRACT.md` "v1.3").

@@ -1,6 +1,6 @@
 # Orbit roadmap — future features
 
-## Status (through 1.7.0)
+## Status (through 1.8.0)
 
 | # | Item | Status |
 |---|------|--------|
@@ -23,6 +23,7 @@
 | 17 | **1.5 list** | Shipped in 1.5.0: a Usage tab in Network with download and upload for the last hour, 24 hours, 7 or 30 days, and a per-app breakdown (admin). See section 17 and `docs/features/network-usage.md`. 1.5.1: 7 and 30 day totals match the app list. |
 | 18 | **1.6 list** | Shipped in 1.6.0: 7 and 30 days read Windows' own per-app data usage (no admin, covers time Orbit was closed). See section 18 and `docs/features/network-usage.md`. |
 | 19 | **1.7 list** | Shipped in 1.7.0: an Uninstall apps tab. See section 19 and `docs/features/uninstall-apps.md`. |
+| 20 | **1.8 list** | Shipped in 1.8.0: a Storage view (key 5) with the folder list and disk map side by side and a Largest files tab, replacing Biggest folders under Cleanup. It can move one item at a time to the Recycle Bin (never a permanent delete) and refuses system and account folders. See `docs/features/storage.md`. |
 
 Also still open: code signing (needs the owner's country, see `archive/RELEASE-PLAN.md`), and the
 real-PC checks 0.4.0 couldn't do here (per-app network as admin, Run as admin end to end,
