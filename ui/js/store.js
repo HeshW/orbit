@@ -151,11 +151,6 @@ export function isPidPinned(row, list) {
   return false;
 }
 
-/** A watchlist entry for this process row. */
-export function pinEntry(row) {
-  return { pid: row.pid, start: Number(row.startTime) || 0 };
-}
-
 // ---------------------------------------------------------------- events
 
 const listeners = new Map();

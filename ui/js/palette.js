@@ -592,15 +592,6 @@ function closePalette(restore = true) {
   returnFocus = null;
 }
 
-export function togglePalette() {
-  if (open) closePalette();
-  else openPalette();
-}
-
-export function isPaletteOpen() {
-  return open;
-}
-
 export function initPalette() {
   if (root) return;
   root = document.getElementById('palette');

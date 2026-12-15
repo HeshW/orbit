@@ -797,7 +797,7 @@ DefenderScan { id: number, kind: "quick"|"full"|"custom", target: string|null,
   `hr = 0x80070005` = needs admin. `exit_cleanup` calls `defender::on_exit` (kills a running
   MpCmdRun). `rig.rs`: `reg_sz` is `pub(crate)`.
 - `views/defender.js` exports `mountDefender(el)`, `showDefender()`, `loadStatus(force?)`,
-  `defenderStatus()`, `currentScan()`, `onDefender(fn)`, `startScan(kind, path?)`, `cancelScan()`,
+  `startScan(kind, path?)`, `cancelScan()`,
   `openWindowsSecurity(page?)`, `scanWithDefender(path, name?)` (toasts the result),
   `defenderMenuItem(path)` (the menu item; disabled with hint "Defender is off" when it can't
   scan), `baseName`, `elapsedText`, `whenText`. Processes (row and group menus) and History add
@@ -1172,9 +1172,9 @@ ResetReport { reset: number, problems: string[] }
 - `app.js`: `currentViewName()`, `restartAsAdmin()`; `toast` kinds also include `'warn'`;
   `showMenu` items also take `hint`.
 - `store.js`: `HISTORY_LEN` (60), `pinStartMatches(start, row)`, `isPidPinned(row, list)`,
-  `pinEntry(row)` -> `{ pid, start }`. `store.selected` = pid shown in the drawer.
+  `store.selected` = pid shown in the drawer.
 - `format.js`: `IO_TITLE` (I/O tooltip text), `historySpan(intervalMs, long?)` ("60 s", "5 min").
-- `palette.js`: `openPalette(initial?)`, `togglePalette()`, `isPaletteOpen()`.
+- `palette.js`: `openPalette(initial?)`.
 - `views/processes.js`: `PRIORITIES`, `statusLabel(row)`, `isPinned(row)`, `togglePin(row)`,
   `copyDetails(row)`, `copyText(text)`.
 
