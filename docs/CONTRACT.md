@@ -14,8 +14,6 @@ orbit/
     index.html
     assets/fonts/Oxanium.ttf  # variable font, provided
     assets/fonts/Manrope.ttf  # variable font, provided
-    assets/mark-dark.svg      # pixel L for dark themes, provided
-    assets/mark-light.svg     # pixel L for Daylight, provided
     css/tokens.css            # @font-face + themes as CSS custom properties
     css/app.css               # layout + shared components (foundation)
     css/views/processes.css   # processes view + details drawer (processes owner)
@@ -443,7 +441,7 @@ ease cubic-bezier(0.2,0.75,0.18,1), dur 0.25s / 0.45s.
 Void: bg #000000, panels near-black navy, same accents. Signal: high contrast
 (ink #ffffff, muted ≥ 9:1, line-strong borders everywhere, cyan focus). Daylight:
 bg #f4f6fb, ink #0a0f1f, blue #2f6feb, cyan #0b8db8, muted ~#4a5878 (≥4.5:1),
-panels white glass, mark-light.svg. All text ≥4.5:1 in every theme.
+panels white glass. All text ≥4.5:1 in every theme.
 
 Type: Oxanium for display/interface (micro labels 11px, buttons 12px, nav 14px, all sentence
 case with no wide tracking since 1.0), Manrope for body/table text (13-14px in dense tables),
@@ -799,7 +797,7 @@ DefenderScan { id: number, kind: "quick"|"full"|"custom", target: string|null,
   `hr = 0x80070005` = needs admin. `exit_cleanup` calls `defender::on_exit` (kills a running
   MpCmdRun). `rig.rs`: `reg_sz` is `pub(crate)`.
 - `views/defender.js` exports `mountDefender(el)`, `showDefender()`, `loadStatus(force?)`,
-  `defenderStatus()`, `currentScan()`, `onDefender(fn)`, `startScan(kind, path?)`, `cancelScan()`,
+  `startScan(kind, path?)`, `cancelScan()`,
   `openWindowsSecurity(page?)`, `scanWithDefender(path, name?)` (toasts the result),
   `defenderMenuItem(path)` (the menu item; disabled with hint "Defender is off" when it can't
   scan), `baseName`, `elapsedText`, `whenText`. Processes (row and group menus) and History add
@@ -1174,9 +1172,9 @@ ResetReport { reset: number, problems: string[] }
 - `app.js`: `currentViewName()`, `restartAsAdmin()`; `toast` kinds also include `'warn'`;
   `showMenu` items also take `hint`.
 - `store.js`: `HISTORY_LEN` (60), `pinStartMatches(start, row)`, `isPidPinned(row, list)`,
-  `pinEntry(row)` -> `{ pid, start }`. `store.selected` = pid shown in the drawer.
+  `store.selected` = pid shown in the drawer.
 - `format.js`: `IO_TITLE` (I/O tooltip text), `historySpan(intervalMs, long?)` ("60 s", "5 min").
-- `palette.js`: `openPalette(initial?)`, `togglePalette()`, `isPaletteOpen()`.
+- `palette.js`: `openPalette(initial?)`.
 - `views/processes.js`: `PRIORITIES`, `statusLabel(row)`, `isPinned(row)`, `togglePin(row)`,
   `copyDetails(row)`, `copyText(text)`.
 

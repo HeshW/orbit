@@ -2,7 +2,8 @@
 
 Two panels. **Junk files** sizes a fixed list of junk categories and deletes only the ones the
 user ticks, after a confirm. **Biggest folders** (since 1.8 in the Storage view, `storage.md`) measures a drive or folder and lets the user
-drill down and open folders in File Explorer. It never deletes anything. Health's "Free up
+drill down and open folders in File Explorer. Storage can also move one item at a time to the
+Recycle Bin, after a confirm (see `storage.md`). Health's "Free up
 space" button opens this tab. Shapes and commands are in `docs/CONTRACT.md` ("v0.5").
 
 Files: `src-tauri/src/cleanup.rs`, `ui/js/views/optimize/cleanup.js`,
@@ -89,7 +90,7 @@ each kind at a time ("A scan is already running."). They send `orbit://cleanup-p
 at the end. `cleanup_cancel(job)` stops at the next file. For clean, what was already
 deleted stays deleted, and the result has `cancelled: true`.
 
-Biggest folders: sizes are the files' logical sizes. Cloud-only placeholders (recall or
+Biggest folders (now in the Storage view): sizes are the files' logical sizes. Cloud-only placeholders (recall or
 offline attributes) count as 0. Directory links are not followed. Folders that can't be read
 are counted and shown. The top 40 subfolders are listed and the rest are summed. A scan
 keeps every folder up to 2 levels below the scanned one for 10 minutes, so drilling down
@@ -115,7 +116,7 @@ breadcrumbs. "Measure again" passes `fresh: true`. "Open folder" calls the exist
 - `$env:ORBIT_BROWSER="msedge"; npm run test:ui` checks that Cleanup lists categories in
   every theme.
 - Mock (serve `ui/`): Edge is "open", Brave is missing, admin categories are locked until
-  "Run as admin". Clean frees space with some files skipped. Biggest folders has a made-up
+  "Run as admin". Clean frees space with some files skipped. the Storage view has a made-up
   tree on C: and D:.
 
 Measured on the dev PC (unelevated, read-only live scan, 1.5 s): user temp 2.6 GB / 13,202

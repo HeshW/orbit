@@ -26,7 +26,6 @@ let statusError = null;
 let loading = null; // Promise while a status read runs
 let scan = null; // DefenderScan: the running one, else the last one
 let listening = false;
-const listeners = new Set();
 let unregister = null;
 
 let host = null; // the panel element
@@ -71,9 +70,6 @@ export function whenText(unix, now = Date.now()) {
 }
 
 function notify() {
-  for (const fn of listeners) {
-    try { fn(); } catch (_) { /* a listener's error must not stop the others */ }
-  }
   render();
 }
 
@@ -86,20 +82,6 @@ function ensureListening() {
     scan = p;
     notify();
   });
-}
-
-/** Subscribe to status / scan changes. Returns an unsubscribe function. */
-export function onDefender(fn) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
-
-export function defenderStatus() {
-  return status;
-}
-
-export function currentScan() {
-  return scan;
 }
 
 /** Read Defender's status (cached for 30 s unless `force`). */

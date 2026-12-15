@@ -13,6 +13,7 @@
 // blocked and a reverted entry.
 
 import { boostActive } from './boost.js';
+import { RULE_PROTECTED, isIn } from '../winnames.js';
 
 const EVENT = 'orbit://rules';
 const WIN11 = typeof location !== 'undefined' && new URLSearchParams(location.search).has('win11');
@@ -27,7 +28,6 @@ const WHY = {
 };
 const NEEDS_ADMIN = 'This app runs as administrator. Restart Orbit as administrator to change it.';
 const NO_ECO = 'Efficiency mode needs Windows 11.';
-const WINDOWS = new Set(['csrss.exe', 'wininit.exe', 'smss.exe', 'lsass.exe', 'lsaiso.exe', 'services.exe', 'winlogon.exe', 'svchost.exe', 'dwm.exe', 'fontdrvhost.exe', 'system', 'system idle process', 'registry', 'secure system', 'memory compression']);
 const DEFENDER = new Set(['msmpeng.exe', 'nissrv.exe', 'mpdefendercoreservice.exe', 'mpcmdrun.exe', 'mssense.exe', 'sensecncproxy.exe', 'securityhealthservice.exe', 'securityhealthsystray.exe', 'sechealthui.exe']);
 // Some exe names Windows ships (Rust checks %SystemRoot%, System32 and SysWOW64 on disk).
 const SHIPPED = new Set(['cmd.exe', 'explorer.exe', 'notepad.exe', 'conhost.exe', 'taskmgr.exe', 'runtimebroker.exe', 'mspaint.exe', 'regedit.exe', 'powershell.exe', 'rundll32.exe']);
@@ -42,7 +42,7 @@ const popcount = (mask) => [...BigInt(mask).toString(2)].filter((c) => c === '1'
 export function refusal(value) {
   const name = fileName(value).toLowerCase();
   if (name === 'orbit.exe') return WHY.orbit;
-  if (WINDOWS.has(name)) return WHY.windows;
+  if (isIn(RULE_PROTECTED, name)) return WHY.windows;
   if (DEFENDER.has(name)) return WHY.defender;
   if (ANTICHEAT.has(name) || ANTICHEAT_PREFIX.some((p) => name.startsWith(p))) return WHY.anticheat;
   if (/[\\/]/.test(value)) {

@@ -10,6 +10,7 @@
 // touches text, classes and heat values that actually changed.
 
 import { call } from '../api.js';
+import { CRITICAL, DESKTOP, RULE_PROTECTED, isIn } from '../winnames.js';
 import { store, on, setSettings, setQuery, selectProcess, pinStartMatches } from '../store.js';
 import { bytes, rate, pct, heat, escapeHtml, fuzzy, IO_TITLE } from '../format.js';
 import { toast, showMenu, confirmDialog, formDialog, openRunTask } from '../app.js';
@@ -40,14 +41,9 @@ export const PRIORITIES = [
   { value: 'idle', label: 'Low' },
 ];
 
-const CRITICAL = new Set([
-  'system', 'system idle process', 'registry', 'secure system', 'memory compression',
-  'smss.exe', 'csrss.exe', 'wininit.exe', 'winlogon.exe', 'services.exe', 'lsass.exe',
-  'lsaiso.exe', 'svchost.exe', 'dwm.exe', 'fontdrvhost.exe',
-]);
 
 // Ending one of these stops Windows itself (CRITICAL_PROCESS_DIED), so 'End all' is not offered.
-const NO_END_ALL = new Set(['csrss.exe', 'wininit.exe', 'smss.exe', 'lsass.exe', 'services.exe', 'winlogon.exe']);
+const NO_END_ALL = { has: (n) => isIn(CRITICAL | DESKTOP, n) };
 
 const SERVICE_USERS = new Set([
   'system', 'local service', 'network service',
@@ -321,7 +317,7 @@ export async function endTask(pid, name, startTime, { confirm = true, quiet = fa
       confirmLabel: 'End task',
       danger: false,
     });
-  } else if ((row && row.kind === 'windows') || CRITICAL.has(lower)) {
+  } else if ((row && row.kind === 'windows') || isIn(RULE_PROTECTED, lower)) {
     ok = await confirmDialog({
       title: `End ${label}?`,
       body: `${label} is part of Windows. Ending it can make Windows unstable, sign you out or restart the PC. Save your work first.`,
@@ -362,7 +358,7 @@ export async function endNotResponding() {
   }
   const n = rows.length;
   const list = rows.map((r) => `- ${r.windowTitle ? `${r.name}: ${r.windowTitle}` : r.name} (${r.pid})`).join('\n');
-  const sys = rows.some((r) => r.kind === 'windows' || CRITICAL.has(lc(r.name)));
+  const sys = rows.some((r) => r.kind === 'windows' || isIn(RULE_PROTECTED, lc(r.name)));
   const ok = await confirmDialog({
     title: n === 1 ? `End ${rows[0].name}?` : `End ${n} apps that are not responding?`,
     body: `${n === 1 ? 'This app is' : 'These apps are'} not responding:\n${list}\n\n` +
@@ -399,7 +395,7 @@ export async function endTree(pid, name, startTime) {
   let body = n === 0
     ? `This ends ${label} (${pid}). It has no child processes.`
     : `This ends ${label} (${pid}) and its ${n} child process${n === 1 ? '' : 'es'}.`;
-  if ((row && row.kind === 'windows') || CRITICAL.has(lc(label))) {
+  if ((row && row.kind === 'windows') || isIn(RULE_PROTECTED, lc(label))) {
     body += ' It is part of Windows, so this can make Windows unstable or restart the PC.';
   }
   const ok = await confirmDialog({ title: 'End process tree?', body, confirmLabel: 'End tree', danger: true });
@@ -420,7 +416,7 @@ export async function toggleSuspend(row) {
   const live = rowFor(row.pid) || row;
   if (isSelf(live.pid, live.name)) return refuseSelf();
   const resume = !!live.suspended;
-  if (!resume && (live.kind === 'windows' || CRITICAL.has(lc(live.name)))) {
+  if (!resume && (live.kind === 'windows' || isIn(RULE_PROTECTED, lc(live.name)))) {
     const ok = await confirmDialog({
       title: `Suspend ${live.name}?`,
       body: `${live.name} is part of Windows. Suspending it can freeze the desktop until you resume it or close Orbit, which resumes every process it suspended.`,
@@ -549,7 +545,7 @@ export async function restartProcess(pid, name, startTime) {
   const label = name || (row && row.name) || `PID ${pid}`;
   if (isSelf(pid, label)) return refuseSelf() || null;
   if (!isExplorer(label)) {
-    const sys = (row && row.kind === 'windows') || CRITICAL.has(lc(label));
+    const sys = (row && row.kind === 'windows') || isIn(RULE_PROTECTED, lc(label));
     const ok = await confirmDialog({
       title: `Restart ${label}?`,
       body: sys
@@ -798,7 +794,7 @@ async function endGroup(g) {
     return false;
   }
   const explorer = g.name === 'explorer.exe';
-  const sys = g.members.some((r) => r.kind === 'windows' || CRITICAL.has(lc(r.name)));
+  const sys = g.members.some((r) => r.kind === 'windows' || isIn(RULE_PROTECTED, lc(r.name)));
   const ok = await confirmDialog({
     title: `End all ${p.name}?`,
     body: explorer

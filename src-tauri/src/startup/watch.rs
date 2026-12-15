@@ -149,6 +149,7 @@ impl Watcher {
     }
 
     /// How many targets are being watched.
+    #[cfg(test)]
     pub(super) fn len(&self) -> usize {
         self.armed.len()
     }

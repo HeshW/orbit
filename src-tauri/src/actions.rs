@@ -58,6 +58,7 @@ use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, GetWindowThreadProces
 use crate::model::{same_start, AffinityInfo, ChildRef, ProcessDetails, ProcessRow, SuspendedSet};
 use crate::sampler::{join_command_line, AppState};
 use crate::winenum::ImagePaths;
+use crate::winnames;
 
 pub(crate) const ACCESS_DENIED: &str = "Access denied. Try Restart as administrator.";
 pub(crate) const EXITED: &str = "That process has exited.";
@@ -72,36 +73,7 @@ const STATUS_PROCESS_IS_TERMINATING: i32 = 0xC000_010A_u32 as i32;
 /// processes (ending or freezing them takes Windows down).
 const PROCESS_BREAK_ON_TERMINATION: u32 = 29;
 
-/// Processes that draw or run the desktop. Suspending one freezes the
-/// session, so Orbit could never be clicked again to resume it. Lowercase.
-const DESKTOP_CRITICAL: &[&str] = &[
-    "dwm.exe",
-    "winlogon.exe",
-    "csrss.exe",
-    "wininit.exe",
-    "smss.exe",
-    "services.exe",
-    "lsass.exe",
-    "fontdrvhost.exe",
-];
-
 const WINDOWS_NEEDS_IT: &str = "Windows needs this process. Ending it would crash the PC.";
-
-/// Processes Windows cannot run without: ending one bugchecks or logs off
-/// the PC, even when Orbit is elevated. The last four are kernel-made
-/// processes with no image file. Lowercase, as Toolhelp names them.
-const WINDOWS_CRITICAL: &[&str] = &[
-    "csrss.exe",
-    "wininit.exe",
-    "smss.exe",
-    "lsass.exe",
-    "services.exe",
-    "winlogon.exe",
-    "system",
-    "registry",
-    "secure system",
-    "memory compression",
-];
 
 // NtSuspendProcess / NtResumeProcess / NtQueryInformationProcess are exported
 // by ntdll but are not part of the enabled `windows` crate features, so they
@@ -184,7 +156,7 @@ pub(crate) fn guard_pid(pid: u32, verb: &str) -> Result<(), String> {
     }
     if pid == 4 {
         // The Windows kernel: ending or suspending it gets the same answer as
-        // csrss.exe and the other processes in `WINDOWS_CRITICAL`.
+        // csrss.exe and the other processes in `winnames::CRITICAL`.
         return Err(match verb {
             "ended" | "suspended" => WINDOWS_NEEDS_IT.to_string(),
             _ => format!("The System process can't be {verb}."),
@@ -428,12 +400,12 @@ pub(crate) fn filetime_now() -> u64 {
     (since_unix.as_secs() + 11_644_473_600) * 10_000_000 + u64::from(since_unix.subsec_nanos() / 100)
 }
 
-/// True when `name` is in `names` and the image is Windows' own copy: its
+/// True when `name` is in `set` (see `winnames`) and the image is Windows' own copy: its
 /// folder is `system32` (lowercase), or the path is unknown or has no folder
 /// (as for the kernel-made System, Registry and Memory Compression). A
 /// user's exe that only shares the name, somewhere else, does not match.
-fn is_system_image(names: &[&str], name: &str, path: Option<&str>, system32: &str) -> bool {
-    if !names.contains(&name.trim().to_lowercase().as_str()) {
+fn is_system_image(set: u8, name: &str, path: Option<&str>, system32: &str) -> bool {
+    if !winnames::is_in(set, &name.trim().to_lowercase()) {
         return false;
     }
     let Some(path) = path.map(str::trim).filter(|p| !p.is_empty()) else {
@@ -468,10 +440,10 @@ fn lookup_image_path(pid: u32, handle: Option<HANDLE>) -> Option<String> {
         .or_else(|| ImagePaths::new().lookup(pid))
 }
 
-/// Checks `pid` (named `name`, else looked up) against `names`. The path is
+/// Checks `pid` (named `name`, else looked up) against `set` (see `winnames`). The path is
 /// only read when the name matches. Returns the matched name.
 fn system_image_name(
-    names: &[&str],
+    set: u8,
     pid: u32,
     handle: Option<HANDLE>,
     name: Option<String>,
@@ -479,16 +451,16 @@ fn system_image_name(
     let name = name
         .or_else(|| toolhelp_name(pid))
         .or_else(|| handle.and_then(image_file_name))?;
-    if !names.contains(&name.trim().to_lowercase().as_str()) {
+    if !winnames::is_in(set, &name.trim().to_lowercase()) {
         return None;
     }
     let path = lookup_image_path(pid, handle);
-    is_system_image(names, &name, path.as_deref(), system32_dir()).then_some(name)
+    is_system_image(set, &name, path.as_deref(), system32_dir()).then_some(name)
 }
 
-/// Refuses to end a process Windows needs (see `WINDOWS_CRITICAL`).
+/// Refuses to end a process Windows needs (see `winnames::CRITICAL`).
 fn refuse_windows_critical(pid: u32, handle: Option<HANDLE>) -> Result<(), String> {
-    match system_image_name(WINDOWS_CRITICAL, pid, handle, None) {
+    match system_image_name(winnames::CRITICAL, pid, handle, None) {
         Some(_) => Err(WINDOWS_NEEDS_IT.to_string()),
         None => Ok(()),
     }
@@ -596,7 +568,7 @@ fn collect_descendants(
             continue;
         }
         let name = names.get(&child).cloned();
-        if system_image_name(WINDOWS_CRITICAL, child, None, name).is_some() {
+        if system_image_name(winnames::CRITICAL, child, None, name).is_some() {
             continue;
         }
         collect_descendants(child, child_time, kids, names, visited, order);
@@ -733,12 +705,12 @@ fn is_critical_process(handle: HANDLE) -> bool {
 /// Without a handle only the names are checked.
 pub(crate) fn refuse_critical_suspend(pid: u32, handle: Option<HANDLE>) -> Result<(), String> {
     let name = toolhelp_name(pid).or_else(|| handle.and_then(image_file_name));
-    if let Some(name) = system_image_name(DESKTOP_CRITICAL, pid, handle, name.clone()) {
+    if let Some(name) = system_image_name(winnames::DESKTOP, pid, handle, name.clone()) {
         return Err(format!(
             "{name} is needed to draw or run the desktop; suspending it would freeze Windows with no way to resume it."
         ));
     }
-    let needed = system_image_name(WINDOWS_CRITICAL, pid, handle, name.clone()).is_some();
+    let needed = system_image_name(winnames::CRITICAL, pid, handle, name.clone()).is_some();
     if needed || handle.is_some_and(is_critical_process) {
         let name = name.unwrap_or_else(|| "That process".to_string());
         return Err(format!(
@@ -1800,7 +1772,7 @@ fn restart_refusal(pid: u32, handle: HANDLE, path: &str) -> Result<(), String> {
         return Err(STORE_APP.to_string());
     }
     if is_critical_process(handle)
-        || system_image_name(DESKTOP_CRITICAL, pid, Some(handle), None).is_some()
+        || system_image_name(winnames::DESKTOP, pid, Some(handle), None).is_some()
     {
         return Err(NO_RESTART_WINDOWS.to_string());
     }
@@ -2146,7 +2118,7 @@ mod tests {
     #[test]
     fn matches_windows_critical_images() {
         let s32 = r"c:\windows\system32";
-        let m = |name: &str, path: Option<&str>| is_system_image(WINDOWS_CRITICAL, name, path, s32);
+        let m = |name: &str, path: Option<&str>| is_system_image(winnames::CRITICAL, name, path, s32);
         // Windows' own copies, any case, with or without the \\?\ prefix.
         assert!(m("csrss.exe", Some(r"C:\Windows\System32\csrss.exe")));
         assert!(m("LSASS.EXE", Some(r"C:\WINDOWS\system32\lsass.exe")));
@@ -2187,8 +2159,8 @@ mod tests {
     #[test]
     fn desktop_list_is_path_aware() {
         let s32 = r"c:\windows\system32";
-        assert!(is_system_image(DESKTOP_CRITICAL, "dwm.exe", Some(r"C:\Windows\System32\dwm.exe"), s32));
-        assert!(!is_system_image(DESKTOP_CRITICAL, "dwm.exe", Some(r"E:\Games\dwm.exe"), s32));
+        assert!(is_system_image(winnames::DESKTOP, "dwm.exe", Some(r"C:\Windows\System32\dwm.exe"), s32));
+        assert!(!is_system_image(winnames::DESKTOP, "dwm.exe", Some(r"E:\Games\dwm.exe"), s32));
     }
 
     #[test]
@@ -2206,9 +2178,9 @@ mod tests {
         let mut checked = 0;
         for e in &entries {
             let lower = e.name.to_lowercase();
-            if WINDOWS_CRITICAL.contains(&lower.as_str()) && e.pid != 0 {
+            if winnames::is_in(winnames::CRITICAL, &lower) && e.pid != 0 {
                 assert!(
-                    system_image_name(WINDOWS_CRITICAL, e.pid, None, Some(e.name.clone())).is_some(),
+                    system_image_name(winnames::CRITICAL, e.pid, None, Some(e.name.clone())).is_some(),
                     "{} ({}) was not recognised",
                     e.name,
                     e.pid
