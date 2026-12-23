@@ -11,7 +11,7 @@ Files: `ui/index.html` (`#sidebar-logo`), `ui/css/app.css` (`.sidebar-logo*`, `.
 
 ## Look
 
-- The mark from `E:\Work\LegacyHub\misc\desk\assets\legacytech-logo-kit\mark` at the kit's proportions (block 20, gap 5):
+- The mark from `E:\Work\LegacyHub\misc\desk\assets\legacytech-logo-kit\navy\mark` at the kit's proportions (block 20, gap 5):
   8px blocks with 2px gaps, 38px square, built from seven `<span>`s in a CSS grid. No image.
 - Colours from the kit: color-dark (`#f2f5ff`, `#4f8cff`, `#38d5f0`) in Night, Void and Signal;
   color-light (`#0a0f1f`, `#2f6feb`, `#0b8db8`) in Daylight. Signal keeps the kit colours rather

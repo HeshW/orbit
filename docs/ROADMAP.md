@@ -25,6 +25,8 @@
 | 19 | **1.7 list** | Shipped in 1.7.0: an Uninstall apps tab. See section 19 and `docs/features/uninstall-apps.md`. |
 | 20 | **1.8 list** | Shipped in 1.8.0: a Storage view (key 5) with the folder list and disk map side by side and a Largest files tab, replacing Biggest folders under Cleanup. It can move one item at a time to the Recycle Bin (never a permanent delete) and refuses system and account folders. See `docs/features/storage.md`. |
 
+Next version: add safety notes to the roughly 300 low-level (`unsafe`) lines that lack one, file by file, each checked against what the code really guarantees.
+
 Also still open: code signing (needs the owner's country, see `archive/RELEASE-PLAN.md`), and the
 real-PC checks 0.4.0 couldn't do here (per-app network as admin, Run as admin end to end,
 a real Ctrl+Shift+O press, Start with Windows, backup import, Users actions, battery).
