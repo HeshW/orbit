@@ -27,6 +27,8 @@
 
 Next version: add safety notes to the roughly 300 low-level (`unsafe`) lines that lack one, file by file, each checked against what the code really guarantees.
 
+Next version: use almost no CPU while another window covers Orbit (measured with a game in front: about 1.5 cores in all, 0.8 to 0.9 of them the WebView2 GPU process). Only minimising pauses it today (`src-tauri` `lib.rs`, where the WebView is hidden; `document.hidden` in `motion.js`, `app.js`, `logo.js`). Pause the endless logo pulse (`lt-pulse` in `ui/css/app.css`), the title-bar beat and the Processes and Performance redraws while the window is covered or unfocused. Proof: with Orbit covered, its GPU process stays under 0.1 core over 5 seconds.
+
 Also still open: code signing (needs the owner's country, see `archive/RELEASE-PLAN.md`), and the
 real-PC checks 0.4.0 couldn't do here (per-app network as admin, Run as admin end to end,
 a real Ctrl+Shift+O press, Start with Windows, backup import, Users actions, battery).
