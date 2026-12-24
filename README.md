@@ -25,7 +25,7 @@ The release notes are the commit subjects since the previous tag, so write them 
 1. Build the release on a `vX.Y` branch. Bump the version in `src-tauri/tauri.conf.json`,
    `src-tauri/Cargo.toml` (and `Cargo.lock`) and the three spots in `site/index.html`.
 2. Live-test the built exe on the maintainer's PC (see `CLAUDE.md`, "Live testing the real exe").
-3. Only after the maintainer's "Yes, release X": fast-forward `main` to the branch, then tag and
+3. Only after the release is approved (see `CLAUDE.md`): fast-forward `main` to the branch, then tag and
    push the tag: `git tag v1.4.2 && git push origin v1.4.2`.
 4. GitHub Actions (`.github/workflows/release.yml`) builds the installer in the cloud, signs
    the update and publishes the release with `latest.json` and `Orbit-Setup.exe`. Installed
