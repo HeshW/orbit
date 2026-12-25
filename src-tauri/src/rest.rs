@@ -61,16 +61,23 @@ fn look(window: &WebviewWindow, resting: &Resting) {
     let changed = {
         let mut set = resting.lock().unwrap_or_else(|e| e.into_inner());
         if unseen {
-            set.insert(label)
+            set.insert(label.clone())
         } else {
             set.remove(&label)
         }
     };
     if changed {
+        let (resting, raw) = (resting.clone(), handle.0 as isize);
         let _ = window.with_webview(move |pw| {
+            // Both threads queue these, so one may run late: go by what is true now, not by
+            // what was measured. A window hidden to the tray meanwhile is left to shell.rs.
             // SAFETY: runs on the main thread with the live controller.
             unsafe {
-                let _ = pw.controller().SetIsVisible(!unseen);
+                if !IsWindowVisible(HWND(raw as _)).as_bool() {
+                    return;
+                }
+                let rest = resting.lock().unwrap_or_else(|e| e.into_inner()).contains(&label);
+                let _ = pw.controller().SetIsVisible(!rest);
             }
         });
     }
