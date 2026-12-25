@@ -17,6 +17,7 @@ pub mod model;
 pub mod network;
 pub mod netusage;
 pub mod pdh;
+pub mod rest;
 pub mod rig;
 pub mod rules;
 pub mod sampler;
@@ -32,10 +33,7 @@ pub mod users;
 pub mod winenum;
 pub mod winnames;
 
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
-
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 pub use sampler::AppState;
 
@@ -201,9 +199,7 @@ pub fn run() {
             sampler::start(app.handle().clone());
             shell::setup(app.handle());
             startup::start_watch(app.handle().clone());
-            if let Some(window) = app.get_webview_window("main") {
-                hide_webview_when_minimized(&window);
-            }
+            rest::start(app.handle().clone());
             Ok(())
         })
         .build(context)
@@ -232,27 +228,4 @@ pub(crate) fn exit_cleanup(app: &AppHandle) {
     sensors::on_exit();
     history::flush();
     netusage::flush();
-}
-
-/// Minimizing does not tell WebView2 it is hidden, so it would keep drawing
-/// frames and running timers at full rate. Windows sends a 0x0 resize on
-/// minimize and a normal one on restore; on each change, set the WebView2
-/// controller's visibility so the page reports `document.hidden`, stops
-/// producing frames and throttles timers while minimized.
-fn hide_webview_when_minimized(window: &tauri::WebviewWindow) {
-    let hidden = Arc::new(AtomicBool::new(false));
-    let w = window.clone();
-    window.on_window_event(move |event| {
-        if let tauri::WindowEvent::Resized(_) = event {
-            let minimized = w.is_minimized().unwrap_or(false);
-            if hidden.swap(minimized, Ordering::Relaxed) != minimized {
-                let _ = w.with_webview(move |pw| {
-                    // SAFETY: runs on the main thread with the live controller.
-                    unsafe {
-                        let _ = pw.controller().SetIsVisible(!minimized);
-                    }
-                });
-            }
-        }
-    });
 }
