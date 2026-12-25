@@ -15,7 +15,7 @@ import { chromium } from 'playwright-core';
 const ROOT = resolve(fileURLToPath(new URL('../ui/', import.meta.url)));
 const VIEWS = ['processes', 'performance', 'history', 'startup', 'storage', 'users', 'services', 'network', 'security', 'optimize', 'rig', 'apps', 'settings'];
 const OPTIMIZE_TABS = ['health', 'cleanup', 'boost', 'rules', 'drivers', 'debloat'];
-const THEMES = ['night', 'void', 'signal', 'daylight'];
+const THEMES = ['ink', 'ink-light', 'night', 'void', 'signal', 'daylight'];
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -1194,7 +1194,7 @@ async function motion(page) {
 }
 
 // LegacyTech mark in the sidebar (0.7, 9a): drawn in the logo kit's colours for the theme
-// (color-dark in Night, Void and Signal, color-light in Daylight), between the nav and the
+// (color-dark in Ink, Night, Void and Signal, color-light in Ink light and Daylight), between the nav and the
 // Live / System card without touching either.
 const LOGO_COLOURS = {
   dark: ['rgb(242, 245, 255)', 'rgb(79, 140, 255)', 'rgb(56, 213, 240)'],
@@ -1221,69 +1221,30 @@ async function logoTheme(page, theme) {
   if (s.label !== 'LegacyTech') throw new Error(`logo label is "${s.label}"`);
   if (!s.shown || s.blocks !== 7) throw new Error(`logo not drawn at 900px high (${s.blocks} blocks)`);
   if (!s.clear) throw new Error('logo overlaps the nav or the Live / System card');
-  const want = LOGO_COLOURS[theme === 'daylight' ? 'light' : 'dark'];
+  const want = LOGO_COLOURS[theme === 'daylight' || theme === 'ink-light' ? 'light' : 'dark'];
   if (s.colours.join('|') !== want.join('|')) throw new Error(`logo colours ${s.colours.join(', ')}, want ${want.join(', ')}`);
 }
 
-// The mark's motion: the cyan pixel pulses while animations are allowed and the window shows,
-// faster with CPU load; nothing animates with the switch off, under prefers-reduced-motion or
-// while hidden. A short window hides it; a click opens Settings at About; Tab moves past it.
+// The mark's motion: it assembles once, then stays still (nothing pulses); it does not even
+// assemble with the switch off. A short window hides it; a click opens Settings at About; Tab
+// moves past it.
 async function logoState(page) {
   return page.evaluate(() => {
     const logo = document.getElementById('sidebar-logo');
     return {
-      pulsing: logo.classList.contains('is-pulsing'),
       anims: logo.getAnimations({ subtree: true }).map((a) => a.animationName),
       dim: [...logo.querySelectorAll('.lt-px, .lt-sig')].filter((el) => getComputedStyle(el).opacity !== '1').length,
     };
   });
 }
 
-const logoStill = (s) => !s.pulsing && !s.anims.length && !s.dim;
+const logoStill = (s) => !s.anims.length && !s.dim;
 
 async function logo(page) {
   await showView(page, 'processes');
-  await page.waitForFunction(() => document.getElementById('sidebar-logo')?.getAnimations({ subtree: true })
-    .some((a) => a.animationName === 'lt-pulse'), null, { timeout: WAIT }).catch(() => {
-    throw new Error('the signal pixel does not pulse with animations on');
-  });
-  if ((await logoState(page)).anims.includes('lt-assemble')) throw new Error('assembly still running long after start');
-
-  // CPU load sets the pulse rate (updates paused so the mock's ticks do not race).
-  const rates = await page.evaluate(async () => {
-    const { setSettings } = await import('/js/store.js');
-    const { logoTick, pulseRate } = await import('/js/logo.js');
-    setSettings({ paused: true });
-    const anim = document.querySelector('#sidebar-logo .lt-sig').getAnimations()[0];
-    // A mock tick already in flight can land between setting a load and reading the rate,
-    // so set it again until the rate settles (at most about a second).
-    const at = async (usage) => {
-      for (let i = 0; i < 20; i += 1) {
-        logoTick({ cpu: { usage } });
-        await anim.ready;
-        if (anim.playbackRate === pulseRate(usage)) break;
-        await new Promise((r) => setTimeout(r, 50));
-      }
-      return anim.playbackRate;
-    };
-    const out = [await at(100), await at(0), await at(50), pulseRate(0), pulseRate(100)];
-    setSettings({ paused: false });
-    return out;
-  });
-  if (rates.join(',') !== '3,1,2,1,3') throw new Error(`pulse rates at 100/0/50% CPU: ${rates.join(', ')}`);
-
-  // Window hidden (tray, minimised): no animation at all; back again when shown.
-  const hidden = await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
-    document.dispatchEvent(new Event('visibilitychange'));
-    const el = document.getElementById('sidebar-logo');
-    const s = { pulsing: el.classList.contains('is-pulsing'), anims: el.getAnimations({ subtree: true }).length };
-    delete document.hidden;
-    document.dispatchEvent(new Event('visibilitychange'));
-    s.back = el.classList.contains('is-pulsing');
-    return s;
-  });
-  if (hidden.pulsing || hidden.anims || !hidden.back) throw new Error(`hidden window: ${JSON.stringify(hidden)}`);
+  await page.waitForFunction(() => !document.getElementById('sidebar-logo')?.classList.contains('is-assembling'), null, { timeout: WAIT });
+  const after = await logoState(page);
+  if (!logoStill(after)) throw new Error(`the mark moves after it has assembled: ${JSON.stringify(after)}`);
 
   // Animations switch off, then Windows' setting: the finished mark, nothing moving.
   const sw = '#view-settings [data-switch="reducedMotion"]';
@@ -1295,8 +1256,6 @@ async function logo(page) {
   await page.waitForFunction(() => !document.documentElement.classList.contains('reduce-motion'), null, { timeout: WAIT });
   if (!logoStill(s)) throw new Error(`logo animates with Animations off: ${JSON.stringify(s)}`);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  // The media query's change event lands on the next frame.
-  await page.waitForFunction(() => !document.getElementById('sidebar-logo').classList.contains('is-pulsing'), null, { timeout: WAIT }).catch(() => {});
   s = await logoState(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   if (!logoStill(s)) throw new Error(`logo animates under prefers-reduced-motion: ${JSON.stringify(s)}`);

@@ -94,6 +94,8 @@ function registeredItems() {
 }
 
 const THEMES = [
+  ['ink', 'Ink'],
+  ['ink-light', 'Ink light'],
   ['night', 'Night'],
   ['void', 'Void'],
   ['signal', 'Signal'],

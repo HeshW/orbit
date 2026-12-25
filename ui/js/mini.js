@@ -10,7 +10,7 @@ import { sparkline } from './charts.js';
 import { pct, rate } from './format.js';
 
 const LEN = 60;
-const THEMES = ['night', 'void', 'signal', 'daylight'];
+const THEMES = ['ink', 'ink-light', 'night', 'void', 'signal', 'daylight'];
 const T = typeof window !== 'undefined' ? window.__TAURI__ : undefined;
 
 const $ = (id) => document.getElementById(id);
@@ -92,7 +92,7 @@ function readSettings() {
 function applySettings() {
   const s = readSettings();
   const root = document.documentElement;
-  const theme = THEMES.includes(s.theme) ? s.theme : 'night';
+  const theme = THEMES.includes(s.theme) ? s.theme : 'ink';
   if (root.dataset.theme !== theme) {
     root.dataset.theme = theme;
     requestAnimationFrame(draw);
@@ -102,7 +102,7 @@ function applySettings() {
   setText(state, s.paused ? 'Paused' : 'Live');
   if (state) state.classList.toggle('is-paused', !!s.paused);
   const fav = document.querySelector('link[rel="icon"]');
-  if (fav) fav.setAttribute('href', theme === 'daylight' ? 'assets/orbit-mark-light.svg' : 'assets/orbit-mark-dark.svg');
+  if (fav) fav.setAttribute('href', theme === 'daylight' || theme === 'ink-light' ? 'assets/orbit-mark-light.svg' : 'assets/orbit-mark-dark.svg');
 }
 
 function openOrbit() {

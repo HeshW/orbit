@@ -1,7 +1,7 @@
 /* Orbit / tokens
    LegacyTech design-system tokens as CSS custom properties.
-   Night is the design system as-is. Void, Signal and Daylight reuse the same names,
-   so every view works in all four themes through variables only.
+   Ink (the default) and Ink light are the design system's. Night (Deep Navy), Void, Signal
+   and Daylight reuse the same names, so every view works in every theme through variables only.
    Theme blocks match any element with data-theme (not only :root), so a preview card
    that carries its own data-theme gets that theme's tokens for itself and its children. */
 
@@ -60,8 +60,114 @@
   --z-toast: 200;
 }
 
-/* ------------------------------------------------------------ Night (default) */
+/* ------------------------------------------------------------ Ink (default) */
 :root,
+[data-theme="ink"] {
+  color-scheme: dark;
+
+  --bg: #08090c;
+  --bg-raised: #0d1424;
+  --panel-solid: #101a2e;
+  --navy: #0a0f1f;
+  --panel: linear-gradient(#101a2e, #101a2e); /* flat: some rules need an image */
+
+  --ink: #f2f5ff;
+  --ink-2: #c3cee6;
+  --muted: #8b9cbd;
+  --muted-2: #6f84a8;
+
+  --blue: #4f8cff;
+  --cyan: #38d5f0;
+  --cyan-ink: #38d5f0;
+  --blue-soft: #8db4ff;
+  --edge: transparent; /* Ink has no highlight lines */
+
+  /* LegacyTech mark (logo kit, color-dark) */
+  --logo-ink: #f2f5ff;
+  --logo-blue: #4f8cff;
+  --logo-cyan: #38d5f0;
+
+  --line: rgba(141, 180, 255, 0.12);
+  --line-soft: rgba(141, 180, 255, 0.07);
+  --line-strong: rgba(141, 180, 255, 0.26);
+
+  --primary-bg: linear-gradient(#4f8cff, #4f8cff);
+  --on-primary: #050b18;
+
+  --shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  --shadow-soft: 0 24px 60px -28px rgba(0, 0, 0, 0.8);
+  --glow: 0 0 #0000;
+
+  --danger: #ff6b81;
+  --warn: #ffc46b;
+  --ok: #4fe3a8;
+
+  --heat-rgb: 79, 140, 255;
+
+  --chart-cpu: #38d5f0;
+  --chart-mem: #8db4ff;
+  --chart-disk: #5fe0b0;
+  --chart-net: #f0b45a;
+  --chart-gpu: #c3a6ff;
+  --chart-grid: rgba(141, 180, 255, 0.09);
+
+  --overlay: rgba(2, 3, 6, 0.66);
+}
+
+/* ------------------------------------------------------------ Ink light */
+[data-theme="ink-light"] {
+  color-scheme: light;
+
+  --bg: #f6f7fa;
+  --bg-raised: #eef1f6;
+  --panel-solid: #ffffff;
+  --navy: #0a0f1f;
+  --panel: linear-gradient(#ffffff, #ffffff); /* flat: some rules need an image */
+
+  --ink: #0d1424;
+  --ink-2: #2c3850;
+  --muted: #5a6782;
+  --muted-2: #67718a;
+
+  --blue: #2c68dc;
+  --cyan: #09769b;
+  --cyan-ink: #09769b;
+  --blue-soft: #2c68dc;
+  --edge: transparent; /* Ink has no highlight lines */
+
+  /* LegacyTech mark (logo kit, color-light) */
+  --logo-ink: #0a0f1f;
+  --logo-blue: #2f6feb;
+  --logo-cyan: #0b8db8;
+
+  --line: rgba(13, 20, 36, 0.1);
+  --line-soft: rgba(13, 20, 36, 0.06);
+  --line-strong: rgba(13, 20, 36, 0.22);
+
+  --primary-bg: linear-gradient(#2c68dc, #2c68dc);
+  --on-primary: #ffffff;
+
+  --shadow: 0 30px 80px rgba(20, 32, 64, 0.18);
+  --shadow-soft: 0 24px 60px -28px rgba(20, 32, 64, 0.3);
+  --glow: 0 0 #0000;
+
+  --danger: #bd213a; /* likewise, on its own tint */
+  --warn: #9b5900;
+  --ok: #0d7853;
+
+  --heat-rgb: 47, 111, 235;
+
+  --chart-cpu: #09769b;
+  --chart-mem: #2c68dc;
+  --chart-disk: #0d7853;
+  --chart-net: #9b5900;
+  --chart-gpu: #7a4fd6;
+  --chart-grid: rgba(13, 20, 36, 0.08);
+
+  --overlay: rgba(10, 15, 31, 0.32);
+}
+
+/* ------------------------------------------------------------ Night (Deep Navy) */
 [data-theme="night"] {
   color-scheme: dark;
 

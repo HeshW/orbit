@@ -14,7 +14,7 @@ import { toast, confirmDialog } from '../app.js';
 import { refreshShellState } from '../shell.js';
 
 const MAX_FILE_BYTES = 512 * 1024;
-const THEMES = ['night', 'void', 'signal', 'daylight'];
+const THEMES = ['ink', 'ink-light', 'night', 'void', 'signal', 'daylight'];
 const GROUPINGS = { grouped: 'Grouped', tree: 'Tree', flat: 'Flat list' };
 const BOOL_KEYS = ['paused', 'compact', 'reducedMotion', 'alwaysOnTop', 'autoUpdate', 'showTray',
   'closeToTray', 'startWithWindows', 'startMinimized', 'hotkeyEnabled', 'historyEnabled'];

@@ -72,7 +72,7 @@ maintainer's PC the build folder is already shared and set (see `CLAUDE.md`, Com
 ## UI smoke test
 
 `tests/ui-smoke.mjs` serves `ui/` with the mock backend, opens it in Chromium, visits every
-view in all four themes, opens the palette and the details drawer, and fails on any console
+view in all six themes, opens the palette and the details drawer, and fails on any console
 error, page error or empty view. CI (`.github/workflows/ci.yml`) runs it and `cargo test` on
 pushes and pull requests to `main`, and a release only builds when both pass.
 

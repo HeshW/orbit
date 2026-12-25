@@ -4,7 +4,7 @@ import { isTauri, call, onSnapshot, win } from './api.js';
 import { store, on, emit, setSettings, setQuery, pushSnapshot, applyDelta, isDelta, isPidPinned } from './store.js';
 import { pct, bytes, escapeHtml } from './format.js';
 import { enterView, countIn } from './motion.js';
-import { initLogo, logoTick } from './logo.js';
+import { initLogo } from './logo.js';
 
 export const views = {};
 
@@ -674,7 +674,7 @@ function applyVisualSettings(s) {
   root.classList.toggle('reduce-motion', !!s.reducedMotion);
   const fav = document.querySelector('link[rel="icon"]');
   if (fav) {
-    const href = s.theme === 'daylight' ? 'assets/orbit-mark-light.svg' : 'assets/orbit-mark-dark.svg';
+    const href = s.theme === 'daylight' || s.theme === 'ink-light' ? 'assets/orbit-mark-light.svg' : 'assets/orbit-mark-dark.svg';
     if (fav.getAttribute('href') !== href) fav.setAttribute('href', href);
   }
 }
@@ -756,18 +756,6 @@ function updateMini(snap) {
   miniCache = { cpu: cpuText, mem: memText, sub: subText, cpuX, memX };
 }
 
-// One short beat of the titlebar signal per snapshot (no endless animation).
-function beatSignal() {
-  const s = store.settings;
-  if (s.paused || s.reducedMotion) return;
-  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const sig = document.querySelector('#live-indicator .signal');
-  if (!sig) return;
-  sig.classList.remove('is-beat');
-  void sig.offsetWidth; // restart the animation
-  sig.classList.add('is-beat');
-}
-
 // Watchlist: warn once a minute when a pinned process stays above 50% CPU for 10 seconds.
 const watchHot = new Map();
 const watchToasted = new Map();
@@ -838,8 +826,6 @@ function handleSnapshot(payload) {
   pushSnapshot(snap);
   if (!document.hidden) {
     updateMini(snap);
-    beatSignal();
-    logoTick(snap);
   }
   checkWatchlist(snap);
 }

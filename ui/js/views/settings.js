@@ -8,7 +8,9 @@ import { mountPanel as mountBehaviorPanel } from '../panels/behavior.js';
 import { mountPanel as mountBackupPanel } from '../panels/backup.js';
 
 const THEMES = [
-  { id: 'night', name: 'Night', note: 'The design system as-is' },
+  { id: 'ink', name: 'Ink', note: 'Black page, navy cards' },
+  { id: 'ink-light', name: 'Ink light', note: 'Cool white' },
+  { id: 'night', name: 'Night', note: 'Deep navy' },
   { id: 'void', name: 'Void', note: 'Pure black for OLED' },
   { id: 'signal', name: 'Signal', note: 'High contrast' },
   { id: 'daylight', name: 'Daylight', note: 'Light, from the logo kit' },
@@ -149,7 +151,7 @@ function template() {
       <section class="panel lv-panel lv-panel--wide" aria-labelledby="set-theme-h">
         <div class="lv-panel-head">
           <h2 class="lv-panel-title" id="set-theme-h">Theme</h2>
-          <span class="micro">4 palettes, saved on this PC</span>
+          <span class="micro">6 palettes, saved on this PC</span>
         </div>
         <div class="lv-themes" role="radiogroup" aria-labelledby="set-theme-h">
           ${THEMES.map(themeCard).join('')}
@@ -310,7 +312,7 @@ function syncRadios(container, attrName, value) {
 
 function syncControls() {
   const s = settings();
-  syncRadios(els.themes, 'data-pick', s.theme || 'night');
+  syncRadios(els.themes, 'data-pick', s.theme || 'ink');
   syncRadios(els.seg, 'data-interval', s.intervalMs || 1000);
   for (const sw of root.querySelectorAll('[data-switch]')) {
     const on = Boolean(s[sw.dataset.switch]) !== sw.hasAttribute('data-invert');

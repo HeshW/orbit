@@ -17,7 +17,7 @@ events or file layout, and `docs/ROADMAP.md` for what's shipped and planned.
 - UI-only changes (`ui/`): `cargo tauri dev` in `src-tauri` reloads the window; no release build.
 - Rust tests: `cargo test` in `src-tauri`.
 - UI smoke test: `$env:ORBIT_BROWSER="msedge"; npm run test:ui`. It serves `ui/` with the mock
-  backend, visits every view in all four themes and fails on any console error.
+  backend, visits every view in all six themes and fails on any console error.
 - CI (`.github/workflows/ci.yml`) runs both on pushes and pull requests to `main`; `release.yml`
   runs them again on `v*` tags before building the installer.
 
