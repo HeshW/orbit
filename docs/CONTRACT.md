@@ -344,7 +344,8 @@ export const store = {
     perCore: [[]],         // perCore[i] = number[]
     proc: new Map(),       // pid -> { cpu: number[], mem: number[] }
   },
-  settings: { theme: 'night'|'void'|'signal'|'daylight', intervalMs: 1000, paused: false,
+  settings: { theme: 'ink'|'ink-light'|'night'|'void'|'signal'|'daylight' /*ink for a new install; a
+                         saved theme stays*/, intervalMs: 1000, paused: false,
               compact: false, reducedMotion: false, grouping: 'grouped'|'tree'|'flat',
               watchlist: { pid: number, start: number }[] /*pid pins bound to startTime; only
                          made before 1.1. Processes turns each one whose process runs into a
@@ -420,7 +421,8 @@ export function exportCsv()                  // builds CSV of current filtered r
 
 ### Styling contract
 
-`css/tokens.css` defines on `:root[data-theme="night"]` (and the other 3) at least:
+`css/tokens.css` defines on `[data-theme="ink"]` (also `:root`, the default) and the other 5
+(`ink-light`, `night`, `void`, `signal`, `daylight`) at least:
 `--bg --bg-raised --panel-solid --panel (gradient) --ink --ink-2 --muted --muted-2
 --blue --cyan --blue-soft --edge --line --line-soft --line-strong
 --shadow --shadow-soft --glow --danger --warn --ok --heat-rgb (r,g,b for heat tints)
@@ -428,7 +430,9 @@ export function exportCsv()                  // builds CSV of current filtered r
 plus fixed: `--font-display --font-body --font-mono --radius-sm --radius --radius-lg
 --radius-pill --radius-btn --radius-pass --radius-tile --ease --dur-1 --dur-2`.
 
-Night uses the LegacyTech design-system tokens exactly:
+Ink (black page #08090c, navy cards #101a2e) and Ink light (#f6f7fa, white cards) are the
+design system's; Ink is the default.
+Night (deep navy) uses these values:
 bg #050b18, bg-raised #0a1428, panel-solid #0b1529, navy #0a0f1f, ink #f2f5ff,
 ink-2 #c3cee6, muted #8b9cbd, muted-2 #6f84a8, blue #4f8cff, cyan #38d5f0,
 blue-soft #8db4ff, edge #d6e6ff, line rgba(141,180,255,.12), line-soft rgba(141,180,255,.07),
@@ -890,13 +894,11 @@ DebloatUndoAllResult { undone: DebloatChange[], failed: { id, name, error }[],
   `.lt-px--cyan` holding `.lt-sig`). `@container (max-height: 100px)` hides the button. Click:
   `navigate('settings')` and scroll `.lv-about` into view.
 - Tokens (`tokens.css`, every theme): `--logo-ink`, `--logo-blue`, `--logo-cyan` (logo kit
-  color-dark in Night, Void, Signal; color-light in Daylight).
-- CSS animations: `lt-assemble` (`.is-assembling .lt-px`, stagger `--lt-i` x 110ms),
-  `lt-ring-in`, `lt-pulse` (`.is-pulsing .lt-sig`, 3.2 s, 1.1 s delay, infinite).
-- `js/logo.js` exports `initLogo()` (called in `boot()` after the settings listener; toggles
-  `.is-pulsing`, drops `.is-assembling` after 1.5 s), `logoTick(snap)` (called from
-  `handleSnapshot` while the window shows; sets the `lt-pulse` animation's playbackRate) and
-  `pulseRate(cpu)` (1 at 0% to 3 at 100%, 0.25 steps).
+  color-dark in Ink, Night, Void, Signal; color-light in Ink light and Daylight).
+- CSS animations: `lt-assemble` (`.is-assembling .lt-px`, stagger `--lt-i` x 110ms) and
+  `lt-ring-in`. Both play once; after that the mark stays still.
+- `js/logo.js` exports `initLogo()` (called in `boot()` after the settings listener; drops
+  `.is-assembling` after 1.5 s).
 - `tests/ui-smoke.mjs` "<theme>: logo" and "logo".
 - CPU and GPU temperatures (9b, `sensors.rs`, details in `docs/features/sensors.md`). No new
   command or event: `Snapshot.sensors` (and `SnapshotDelta.sensors`, same object) carries the
@@ -1162,8 +1164,9 @@ ResetReport { reset: number, problems: string[] }
   changed and how many could not be changed in one toast. No separate backend command.
 - `confirmDialog({ danger: true })` focuses Cancel; other confirms focus the OK button.
 - Space pauses unless focus is on a control reached by keyboard (`:focus-visible`) or a switch.
-- Only the titlebar `.signal` beats once per snapshot (`.is-beat`, 600 ms); every other
-  `.signal` is static. Per-tick meters have no CSS transitions.
+- Every `.signal` is static: nothing pulses. Per-tick meters have no CSS transitions.
+- A window of which nothing can be seen has its page rested (`rest.rs`, details in
+  `docs/features/rest.md`).
 - Jumping to a process (service PID, palette "Details") clears the global search first.
 - Mock: `?nogpu` in the URL makes `gpu.usage` and every row's `gpu` null together.
 
@@ -1178,7 +1181,7 @@ ResetReport { reset: number, problems: string[] }
 - `views/processes.js`: `PRIORITIES`, `statusLabel(row)`, `isPinned(row)`, `togglePin(row)`,
   `copyDetails(row)`, `copyText(text)`.
 
-**CSS variables** (all four themes unless noted)
+**CSS variables** (all six themes unless noted)
 - Colour: `--cyan-ink` (cyan for text and focus rings; darker than `--cyan` only in Daylight),
   `--navy`, `--primary-bg`, `--on-primary`, `--overlay`. (`--grid-line`, `--atmo-a`,
   `--atmo-b`, `--vignette` and `--accent-grad` were removed in 1.0.)
@@ -1187,7 +1190,7 @@ ResetReport { reset: number, problems: string[] }
   `--z-palette`, `--z-dialog`, `--z-toast`.
 - Set inline by views: `--h` (heat 0..1), `--d` (tree depth), `--proc-row-h`,
   `--proc-cols`, `--proc-edge`, `--tile-accent`.
-- Focus rings use `--cyan-ink` (same as `--cyan` in Night, Void and Signal).
+- Focus rings use `--cyan-ink` (same as `--cyan` in every theme but Daylight).
 
 **v1.2: Services on svchost rows (14a)**
 - Command `process_services()` (`services.rs`) -> `{ [pid: number]: HostedService[] }` with

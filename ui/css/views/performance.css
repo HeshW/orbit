@@ -541,6 +541,12 @@
   color: var(--muted);
 }
 
+/* The tile's heat tint deepens with load, too much for muted text in the Ink themes. */
+[data-theme="ink"] .perf-core__name,
+[data-theme="ink-light"] .perf-core__name {
+  color: var(--ink-2);
+}
+
 .perf-core__val {
   font: 500 12.5px/1.2 var(--font-display);
   font-variant-numeric: tabular-nums;

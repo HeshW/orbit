@@ -249,11 +249,13 @@ pre {
   display: none;
 }
 
-:root[data-theme="daylight"] .brand-mark--dark {
+:root[data-theme="daylight"] .brand-mark--dark,
+:root[data-theme="ink-light"] .brand-mark--dark {
   display: none;
 }
 
-:root[data-theme="daylight"] .brand-mark--light {
+:root[data-theme="daylight"] .brand-mark--light,
+:root[data-theme="ink-light"] .brand-mark--light {
   display: block;
 }
 
@@ -640,17 +642,6 @@ pre {
   from { opacity: 0; transform: translateY(-6px) scale(0.5); }
 }
 
-/* Then the signal pixel breathes. logo.js adds .is-pulsing only while motion is allowed and
-   the window shows, and speeds it up with CPU load through the animation's playbackRate. */
-.sidebar-logo.is-pulsing .lt-sig {
-  animation: lt-pulse 3.2s ease-in-out 1.1s infinite;
-}
-
-@keyframes lt-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
-}
-
 .mini-meter {
   display: flex;
   flex-direction: column;
@@ -839,21 +830,10 @@ pre {
   opacity: 1;
 }
 
-/* The titlebar live dot beats once per snapshot (app.js restarts .is-beat);
-   every other signal dot is static, so nothing animates between samples. */
-#live-indicator .signal.is-beat {
-  animation: orbit-signal 600ms var(--ease) 1;
-}
-
 .signal--off {
   background: var(--muted-2);
   box-shadow: none;
   animation: none;
-}
-
-@keyframes orbit-signal {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
 }
 
 .kbd {
@@ -993,9 +973,7 @@ pre {
 .btn--primary:hover:not(:disabled):not([aria-disabled="true"]) {
   border-color: transparent;
   background: var(--primary-bg);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    0 14px 30px -12px color-mix(in srgb, var(--blue) 90%, transparent);
+  filter: brightness(1.08);
 }
 
 .btn--primary:active:not(:disabled):not([aria-disabled="true"]) {
@@ -1294,8 +1272,11 @@ a.chip:hover {
 
 /* Daylight: a solid fill keeps the white thumb and the track at 3:1 or more on white. */
 [data-theme="daylight"] .switch[aria-checked="true"],
+[data-theme="ink-light"] .switch[aria-checked="true"],
 [data-theme="daylight"] .switch.is-on,
-[data-theme="daylight"] .switch:has(input:checked) {
+[data-theme="ink-light"] .switch.is-on,
+[data-theme="daylight"] .switch:has(input:checked),
+[data-theme="ink-light"] .switch:has(input:checked) {
   border-color: var(--blue);
   background: var(--blue);
 }

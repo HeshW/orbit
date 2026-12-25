@@ -12,12 +12,12 @@
 export const HISTORY_LEN = 60;
 
 const SETTINGS_KEY = 'orbit.settings';
-const THEMES = ['night', 'void', 'signal', 'daylight'];
+const THEMES = ['ink', 'ink-light', 'night', 'void', 'signal', 'daylight'];
 const GROUPINGS = ['grouped', 'tree', 'flat'];
 const HISTORY_RANGES = ['today', '7', '30', 'custom'];
 
 const DEFAULT_SETTINGS = Object.freeze({
-  theme: 'night',
+  theme: 'ink',
   intervalMs: 1000,
   paused: false,
   compact: false,

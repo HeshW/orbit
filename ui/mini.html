@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="night">
+<html lang="en" data-theme="ink">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -10,8 +10,8 @@
     (function () {
       try {
         var s = JSON.parse(localStorage.getItem('orbit.settings') || '{}') || {};
-        var themes = ['night', 'void', 'signal', 'daylight'];
-        document.documentElement.setAttribute('data-theme', themes.indexOf(s.theme) >= 0 ? s.theme : 'night');
+        var themes = ['ink', 'ink-light', 'night', 'void', 'signal', 'daylight'];
+        document.documentElement.setAttribute('data-theme', themes.indexOf(s.theme) >= 0 ? s.theme : 'ink');
         if (s.reducedMotion) document.documentElement.classList.add('reduce-motion');
       } catch (e) { /* storage blocked: defaults apply */ }
     })();
